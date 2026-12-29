@@ -1,26 +1,52 @@
 // App entry point: loads normalized data, then initializes modules in order.
 
-import { appData, config } from './state.js';
+import { appData, config, sim } from './state.js';
 import { load } from './datasource.js';
 import { initModal } from './modal.js';
-import { initMap, drawObjects } from './map.js';
-import { initCharts, rebuildCharts } from './charts.js';
-import { renderStormList, updateSummary, renderPulses, renderThumbs } from './panels.js';
+import { initMap, drawObjects, applyToggles, showFacilities } from './map.js';
+import { initCharts, rebuildCharts, recordHistory, clearHistory } from './charts.js';
+import { createPoller, createLabeller, mergeRefresh } from './live.js';
+import { renderStormList, updateSummary, renderPulses, renderThumbs, initListControls } from './panels.js';
 import { initTimeline } from './timeline.js';
-import { initNav } from './nav.js';
+import { initNav, refreshWorkspace } from './nav.js';
 import { setPopulationSource } from './population.js';
 import { makeCensusSource } from './sources/census.js';
 
-// Ensure the on-screen source-status notice element exists (created once).
+// On-screen live-data panel: source picker, freshness, refresh button.
 function statusEl() {
   let el = document.getElementById('sourceStatus');
   if (!el) {
     el = document.createElement('div');
     el.id = 'sourceStatus';
     el.className = 'source-status';
-    document.body.appendChild(el);
+    el.innerHTML = `<div class="live-controls">
+        <select id="modeSelect" aria-label="Data source">
+          <option value="both">Live weather + EMP sim</option>
+          <option value="nws">Live weather only</option>
+          <option value="mock">Concept demo</option>
+        </select>
+        <button class="btn" id="refreshBtn">↻ Refresh</button>
+      </div>
+      <div id="sourceMsg" role="status"></div>
+      <div id="sourceAge"></div>`;
+    document.querySelector('.map-wrap').appendChild(el);
+    el.querySelector('#modeSelect').value = config.mode;
+    el.querySelector('#modeSelect').onchange = e => window.WARP.setMode(e.target.value);
+    el.querySelector('#refreshBtn').onclick = () => poller.run();
   }
   return el;
+}
+
+function updateAge() {
+  const at = appData.meta && appData.meta.lastGoodAt;
+  const el = document.getElementById('sourceAge');
+  if (!el) return;
+  const btn = document.getElementById('refreshBtn');
+  btn.disabled = poller.busy;
+  if (config.mode === 'mock') { el.textContent = ''; return; }
+  if (poller.busy) { el.textContent = 'Checking for new alerts…'; return; }
+  const next = poller.nextAt ? ` · next check in ${Math.max(0, Math.ceil((poller.nextAt - Date.now()) / 1000))}s` : '';
+  el.textContent = (at ? `Updated ${Math.round((Date.now() - at) / 1000)}s ago` : 'Not updated yet') + next;
 }
 
 // Surface data-source status BOTH in the Mode telemetry and as an on-screen
@@ -31,6 +57,8 @@ function setSourceNotice(meta) {
   if (modeEl) {
     modeEl.textContent = meta.degraded ? 'Fallback' : (meta.mode === 'mock' ? 'Concept' : (meta.partial ? 'Live (partial)' : 'Live'));
   }
+
+  if (modeEl && meta.stale) modeEl.textContent = 'Stale';
 
   const el = statusEl();
   const src = meta.sources || {};
@@ -45,6 +73,7 @@ function setSourceNotice(meta) {
   } else {
     const parts = [];
     if (src.nws && !src.nws.error) parts.push(`NWS alerts: ${src.nws.mappedStorms ?? '?'} storms`);
+    if (src.nws && src.nws.unmapped) parts.push(`${src.nws.unmapped} more without a map shape (check weather.gov)`);
     if (src.nws && src.nws.error) { tone = 'warn'; parts.push(`NWS failed (${src.nws.error})`); }
     if (src.nhc && src.nhc.parked) { tone = tone === 'ok' ? 'info' : tone; parts.push('NHC cyclones parked (needs proxy)'); }
     else if (src.nhc && src.nhc.error) { tone = 'warn'; parts.push(`NHC failed (${src.nhc.error})`); }
@@ -52,7 +81,11 @@ function setSourceNotice(meta) {
     msg = 'Live · ' + (parts.join(' · ') || 'no active storms');
   }
 
-  el.textContent = msg;
+  if (meta.stale) {
+    tone = 'warn';
+    msg = `Refresh failed (${meta.error || 'unknown error'}). Showing the last alerts received.`;
+  }
+  el.querySelector('#sourceMsg').textContent = msg;
   el.dataset.tone = tone;
 
   // Console mirrors (useful for debugging / power users).
@@ -61,19 +94,24 @@ function setSourceNotice(meta) {
   console.info('WARP data source:', meta.mode, meta);
 }
 
+// Netlify serves NHC through a same-origin rewrite (see _redirects), so no
+// separate proxy is needed there.
+function defaultNhcUrl() {
+  return /\.netlify\.app$/.test(location.hostname) ? '/api/nhc' : null;
+}
+
 async function boot() {
+  config.nhcProxyUrl = defaultNhcUrl();
   // 0. Restore a previously-set NHC proxy URL so live cyclones persist across reloads.
   try {
     const saved = localStorage.getItem('warpNhcProxy');
     if (saved) config.nhcProxyUrl = saved;
   } catch (e) { /* localStorage unavailable — ignore */ }
 
-  // 1. Load normalized entities from the configured source (never throws).
-  const result = await load(config.mode, { nhcProxyUrl: config.nhcProxyUrl });
-  appData.storms = result.storms;
-  appData.emps = result.emps;
-  appData.meta = result.meta;
-  setSourceNotice(result.meta);
+  // 1. First load from the configured source (never throws).
+  statusEl().querySelector('#sourceMsg').textContent = 'Loading…';
+  await fetchAndMerge();
+  setSourceNotice(appData.meta);
 
   // 2. Modal (used by everything else via events).
   initModal();
@@ -82,6 +120,7 @@ async function boot() {
   initMap();
 
   // 4. Panels (storm list, summary, EMP manager, imagery thumbnails).
+  initListControls();
   renderStormList();
   updateSummary();
   renderPulses();
@@ -106,47 +145,89 @@ async function boot() {
     dismiss.addEventListener('click', () => { disc.classList.add('hidden'); try { sessionStorage.setItem('warpSafetyDismissed', '1'); } catch (e) {} });
   }
 
-  // 9. Simulation clock ticker.
+  // 9. Clock: real UTC with live data, scripted time in the concept demo.
+  const clockLabel = document.querySelector('.telemetry .metric span');
   setInterval(() => {
-    const d = new Date(Date.UTC(2025, 4, 20, 14, 35, 22 + Math.floor(performance.now() / 1000)));
-    document.getElementById('simClock').textContent = d.toISOString().replace('T', ' ').slice(11, 19) + ' UTC';
+    const live = config.mode !== 'mock';
+    const d = live ? new Date() : new Date(Date.UTC(2025, 4, 20, 14, 35, 22 + Math.floor(performance.now() / 1000)));
+    clockLabel.textContent = live ? 'UTC Time' : 'Simulation Time';
+    document.getElementById('simClock').textContent = d.toISOString().slice(11, 19) + ' UTC';
+    updateAge();
   }, 1000);
+
+  // 10. Keep live data fresh; catch up when the tab or network returns.
+  poller.start();
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) poller.resume(); });
+  window.addEventListener('online', () => poller.run());
 }
 
-boot();
+const label = createLabeller();
+let lastLoadAt = 0;
 
-// Expose a tiny console API so users can switch data sources without a rebuild:
-//   WARP.setMode('nws'); WARP.setMode('both'); WARP.setMode('mock');
-//   WARP.setNhcProxy('https://your-proxy/CurrentStorms.json'); // enable NHC cyclones
+async function fetchAndMerge() {
+  const mode = config.mode;
+  const result = await load(mode, { nhcProxyUrl: config.nhcProxyUrl });
+  if (mode !== config.mode) return fetchAndMerge(); // source changed mid-request
+  const prev = lastLoadAt ? appData : null;
+  if (prev && prev.meta.mode !== mode) clearHistory();
+  const merged = mergeRefresh(prev, result, { label });
+  appData.storms = merged.storms;
+  appData.emps = merged.emps;
+  appData.meta = merged.meta;
+  if (merged.meta.lastGoodAt && !merged.meta.stale) recordHistory(merged.storms.filter(s => s.provenance !== 'simulated').length);
+  lastLoadAt = Date.now();
+  return merged;
+}
+
 async function reload() {
-  const result = await load(config.mode, { nhcProxyUrl: config.nhcProxyUrl });
-  appData.storms = result.storms;
-  appData.emps = result.emps;
-  appData.meta = result.meta;
-  setSourceNotice(result.meta);
+  const { added } = await fetchAndMerge();
+  setSourceNotice(appData.meta);
+  if (added) document.getElementById('sourceMsg').textContent += ` · ${added} new alert${added === 1 ? '' : 's'}`;
   drawObjects();
+  applyToggles();
+  const selected = appData.storms.find(s => s.id === sim.selected);
+  if (selected && selected._facilities) showFacilities(selected._facilities.facilities);
   rebuildCharts();
   renderStormList();
   updateSummary();
   renderPulses();
-  return result.meta;
+  refreshWorkspace();
+  return appData.meta;
 }
+
+// The concept demo is static, so polling it does nothing.
+const poller = createPoller(() => (config.mode === 'mock' && appData.meta.mode === 'mock' ? null : reload()), {
+  isHidden: () => document.hidden
+});
+
+boot();
+
+// Console API (the on-screen picker covers the common case):
+//   WARP.setMode('nws'); WARP.setMode('both'); WARP.setMode('mock');
+//   WARP.setNhcProxy('https://your-proxy/CurrentStorms.json');
 // Clear cached exposure so a new population/facilities source recomputes.
 function clearExposureCache() {
   for (const s of appData.storms) { delete s._popEstimate; delete s._facilities; }
 }
 
 window.WARP = {
-  async setMode(mode) { config.mode = mode; return reload(); },
+  async setMode(mode) {
+    config.mode = mode;
+    const select = document.getElementById('modeSelect');
+    if (select) select.value = mode;
+    await poller.run();
+    return appData.meta;
+  },
   // Enable NHC tropical cyclones by pointing at a CORS-enabled proxy (see proxy/).
   // The URL is remembered across reloads (localStorage). Pass null to disable.
   async setNhcProxy(url) {
-    config.nhcProxyUrl = url || null;
+    config.nhcProxyUrl = url || defaultNhcUrl();
     try {
-      if (config.nhcProxyUrl) localStorage.setItem('warpNhcProxy', config.nhcProxyUrl);
+      if (url) localStorage.setItem('warpNhcProxy', url);
       else localStorage.removeItem('warpNhcProxy');
     } catch (e) { /* localStorage unavailable — session-only */ }
-    return reload();
+    await poller.run();
+    return appData.meta;
   },
   // Switch the population estimator to the real US Census-backed source (browser,
   // no backend). Pass false to revert to the placeholder. Clears cached estimates

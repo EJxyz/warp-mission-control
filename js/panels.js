@@ -6,9 +6,12 @@ import { sim, refs, appData } from './state.js';
 import { stormDetails, pulseDetails } from './details.js';
 import { showModal } from './modal.js';
 import { PROVENANCE_META, isReal } from './model.js';
+import { arrange, ago, milesBetween, NEW_MS } from './listing.js';
 
 // Format a possibly-missing numeric/string field (NWS storms lack wind/speed/etc.).
 function fmt(v, suffix = '') { return (v === undefined || v === null || v === '') ? '—' : v + suffix; }
+
+const escapeHtml = v => String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 // Small colored provenance chip shown on each storm card / row.
 function provChip(entity) {
@@ -22,12 +25,24 @@ export function renderStormList() {
   const box = document.getElementById('stormList');
   box.innerHTML = '';
   document.getElementById('stormCount').textContent = storms.length;
-  if (!storms.length) {
-    box.innerHTML = `<div class="empty-note">No active storms for the current data source.</div>`;
+  const shown = arrange(storms, sim);
+  if (!shown.length) {
+    box.innerHTML = `<div class="empty-note">${storms.length ? 'No storms match this filter.' : 'No mapped storms right now. This does not mean every area is safe.'}</div>`;
     return;
   }
-  storms.forEach(s => {
+  shown.forEach(s => {
     const color = s.color || '#20bfff';
+    const areaLine = s.event
+      ? `<div class="storm-area"><b>${escapeHtml(s.event)}</b><br>${escapeHtml(s.areaDesc || '')}</div>`
+      : '';
+    const meta = [
+      s.sentAt ? `Updated ${ago(s.sentAt)}` : '',
+      sim.here && sim.sort === 'near' ? `≈ ${Math.round(milesBetween(sim.here, s))} mi away` : '',
+      s.detection ? escapeHtml(s.detection.toLowerCase()) : '',
+      s.hail ? `hail ${s.hail} in` : ''
+    ].filter(Boolean).join(' · ');
+    const metaLine = meta ? `<div class="storm-meta">${meta}</div>` : '';
+    const isNew = s.firstSeen && Date.now() - s.firstSeen < NEW_MS ? '<span class="new-chip">NEW</span>' : '';
     const div = document.createElement('div');
     div.className = 'storm-card ' + (sim.selected === s.id ? 'active' : '') + (isReal(s.provenance) ? '' : ' sim');
     div.style.setProperty('--accent', color);
@@ -39,10 +54,31 @@ export function renderStormList() {
     const facLine = (s._facilities && s._facilities.summary && s._facilities.summary.total)
       ? `<div class="storm-fac">🏥 ${s._facilities.summary.total} critical ${s._facilities.summary.total === 1 ? 'facility' : 'facilities'} <span>(${s._facilities.source})</span></div>`
       : '';
-    div.innerHTML = `<div class="storm-head"><div class="storm-svg" style="color:${color}">${s.type === 'Hurricane' ? hurricaneSvg : tornadoSvg}</div><div><div class="storm-id">${s.id} ${provChip(s)}</div><div class="storm-type">${fmt(s.type)}</div></div><div class="storm-cat">${fmt(s.cat)}</div></div><div class="storm-detail"><span>Wind <b>${fmt(s.wind)}</b></span><span>Exposure <b>${s.pulse !== undefined ? Math.round(s.pulse) + '%' : '—'}</b></span><span>Heading <b>${fmt(s.heading)}</b></span><span>Speed <b>${fmt(s.speed)}</b></span></div><div class="bar"><i style="--v:${intensityPct}%;background:linear-gradient(90deg,${color},var(--green))"></i></div>${popLine}${facLine}`;
-    div.onclick = () => { sim.selected = s.id; refs.map.setView([s.lat, s.lng], 5); renderStormList(); stormDetails(s); };
+    div.innerHTML = `<div class="storm-head"><div class="storm-svg" style="color:${color}">${s.type === 'Hurricane' ? hurricaneSvg : tornadoSvg}</div><div><div class="storm-id">${s.id} ${provChip(s)}${isNew}</div><div class="storm-type">${fmt(s.type)}</div></div><div class="storm-cat">${fmt(s.cat)}</div></div><div class="storm-detail"><span>${s.source === 'NWS' ? 'Gust' : 'Wind'} <b>${fmt(s.wind)}</b></span><span>Exposure <b>${s.pulse !== undefined ? Math.round(s.pulse) + '%' : '—'}</b></span><span>Heading <b>${fmt(s.heading)}</b></span><span>Speed <b>${fmt(s.speed)}</b></span></div><div class="bar"><i style="--v:${intensityPct}%;background:linear-gradient(90deg,${color},var(--green))"></i></div>${areaLine}${metaLine}${popLine}${facLine}`;
+    div.onclick = () => {
+      sim.selected = s.id;
+      if (s._area) refs.map.fitBounds(s._area.getBounds(), { maxZoom: 7 });
+      else refs.map.setView([s.lat, s.lng], 5);
+      document.getElementById('map').scrollIntoView({ block: 'nearest' });
+      renderStormList(); stormDetails(s);
+    };
     box.appendChild(div);
   });
+}
+
+export function initListControls() {
+  const sort = document.getElementById('sortSelect'), filter = document.getElementById('filterSelect');
+  filter.onchange = () => { sim.filter = filter.value; renderStormList(); };
+  sort.onchange = () => {
+    if (sort.value !== 'near' || sim.here) { sim.sort = sort.value; renderStormList(); return; }
+    const fail = () => { sort.value = sim.sort; sort.title = 'Location unavailable'; alert('Your location is unavailable, so storms can\'t be sorted by distance.'); };
+    if (!navigator.geolocation) return fail();
+    // Used only in this tab for sorting; never stored or sent anywhere.
+    navigator.geolocation.getCurrentPosition(p => {
+      sim.here = { lat: p.coords.latitude, lng: p.coords.longitude };
+      sim.sort = 'near'; renderStormList();
+    }, fail, { timeout: 10000 });
+  };
 }
 
 export function updateSummary() {

@@ -49,12 +49,14 @@
 
 
 /* --- On-screen data-source status notice (bottom-left, above the deck) --- */
-.source-status{position:absolute;left:14px;bottom:196px;z-index:640;max-width:340px;padding:7px 11px;border-radius:7px;font-size:11px;font-weight:800;letter-spacing:.2px;line-height:1.35;border:1px solid var(--line);background:rgba(1,8,14,.92);color:#eaf8ff;box-shadow:0 0 18px rgba(0,0,0,.5);pointer-events:none}
+.source-status{position:absolute;left:289px;top:140px;z-index:640;width:300px;padding:7px 11px;border-radius:7px;font-size:11px;font-weight:800;letter-spacing:.2px;line-height:1.35;border:1px solid var(--line);background:rgba(1,8,14,.92);color:#eaf8ff;box-shadow:0 0 18px rgba(0,0,0,.5)}
+.live-controls{display:flex;gap:6px;margin-bottom:6px}.live-controls select{flex:1;height:31px;background:#0b2030;color:#eaf8ff;border:1px solid var(--line);border-radius:5px;font-size:12px}.live-controls .btn{padding:0 10px;font-size:12px}.live-controls .btn:disabled{opacity:.5;cursor:default}#sourceAge{color:var(--muted);font-weight:600}
+.storm-area{margin-top:6px;font-size:11px;color:#cfe1ea;line-height:1.35}
 .source-status[data-tone="ok"]{border-color:rgba(55,224,122,.55)}
 .source-status[data-tone="info"]{border-color:rgba(56,224,255,.55)}
 .source-status[data-tone="warn"]{border-color:rgba(255,158,47,.7);color:#ffe1bd}
 .source-status[data-tone="sim"]{border-color:rgba(166,108,255,.6);color:#e9dcff}
-@media(max-width:1320px){.source-status{bottom:auto;top:70px}}
+@media(max-width:1320px){.source-status{left:259px}}
 
 
 /* --- Life-safety disclaimer (persistent, dismissible) --- */
@@ -74,3 +76,34 @@
 .storm-fac{margin-top:4px;font-size:11px;font-weight:900;color:#bfe6ff}
 .storm-fac span{color:var(--muted);font-weight:600}
 .fac-list .fac-chip{display:inline-block;margin:4px 5px 0 0;padding:2px 7px;border:1px solid rgba(56,224,255,.4);border-radius:10px;font-size:10.5px;font-weight:800;color:#eaf8ff;background:rgba(56,224,255,.08)}
+
+/* Storm list controls and badges */
+.left{display:flex;flex-direction:column}.storm-list{flex:1;min-height:0;height:auto}
+.list-controls{display:flex;gap:6px;padding:8px 8px 0}.list-controls select{flex:1;min-width:0;height:32px;background:#0b2030;color:#eaf8ff;border:1px solid var(--line);border-radius:5px;font-size:12px}
+.storm-meta{margin-top:4px;font-size:11px;color:var(--muted)}
+.new-chip{display:inline-block;margin-left:4px;padding:1px 5px;border-radius:9px;background:var(--gold);color:#1a1200;font-size:9px;font-weight:950;vertical-align:middle}
+.source-status{left:14px}
+@media(max-width:1320px){.source-status{left:14px}}
+
+/* Phone layout: one scrolling column, map first, then storms and controls. */
+@media(max-width:800px){
+  html,body{overflow:auto;height:auto}
+  #app.app{display:block;height:auto;overflow:visible}
+  .topbar{display:block}.brand{padding:10px 12px}.brand h1{font-size:17px}.brand small{font-size:9px}
+  .nav{height:auto;justify-content:flex-start;overflow-x:auto}.tab{height:44px;flex:0 0 auto;padding:0 14px}
+  .telemetry{grid-template-columns:repeat(2,1fr);height:auto;border-left:0}.telemetry .metric:nth-child(n+3){display:none}.telemetry .metric:nth-child(4){display:block}
+  .main{display:flex;flex-direction:column}
+  /* Lets the storm list sit between the map and the charts. */
+  .map-wrap{display:contents}
+  .source-status{position:static;order:-1;width:auto;max-width:none;margin:8px}
+  .map{height:60vh;flex:0 0 auto}.map-title{display:none}
+  .deck{position:static;display:block;order:2;padding:8px}.analytics .glass:nth-child(-n+2){height:220px;margin-bottom:8px}.analytics .glass:nth-child(n+3){margin-bottom:8px}.chart{height:180px!important}.analytics{grid-template-columns:1fr}.analytics .glass:nth-child(n+3){display:block}.thumbs{display:none}
+  .left{order:1;border:0;overflow:visible}.storm-list{overflow:visible}
+  .right{order:3;display:block;border:0}
+  .list-controls select,.live-controls select,.live-controls .btn,.btn{height:44px;font-size:14px}
+  .toggle{padding:10px 0;font-size:14px}.toggle input{width:22px;height:22px}
+  .workspace{position:fixed;z-index:1200}.ws-head{gap:10px;padding:10px 12px}.ws-head p{display:none}.ws-body{padding:10px}.ws-table{display:block;overflow-x:auto}.ws-two{grid-template-columns:1fr}
+  .modal{position:fixed;left:8px!important;right:8px;top:60px!important;width:auto!important;max-height:75vh;overflow:auto}
+  .footer{display:block;padding:10px 0}.transport{justify-content:center;margin-bottom:8px}.transport .btn{width:56px}.timeline-wrap{padding:0 12px}
+  .safety-disclaimer{bottom:8px;font-size:11px}
+}

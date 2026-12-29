@@ -39,7 +39,8 @@ function animate() {
     }
     // Advance the intensity chart, matching each dataset to its storm by id/label.
     const chart = refs.intensityChart;
-    if (chart) {
+    // The live chart holds recorded history; playback must not touch it.
+    if (chart && !(appData.meta && appData.meta.lastGoodAt)) {
       chart.data.datasets.forEach((d, i) => {
         const s = storms.find(x => x.id === d.label);
         const base = s && s.intensity !== undefined ? s.intensity : (d.data[d.data.length - 1] || .05);
@@ -48,8 +49,8 @@ function animate() {
       });
       chart.update('none');
     }
-    renderStormList();
-    updateSummary();
+    // Real alerts don't change during playback, so only redraw for simulated ones.
+    if (storms.some(s => !isReal(s.provenance))) { renderStormList(); updateSummary(); }
     updateTimeline();
   }
   requestAnimationFrame(animate);

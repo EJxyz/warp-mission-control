@@ -12,6 +12,8 @@ function fmtPeople(n) {
   return n.toLocaleString('en-US');
 }
 
+const esc = v => String(v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
 const dash = (v, suffix = '') => (v === undefined || v === null || v === '') ? '—' : v + suffix;
 
 // A prominent provenance banner so the viewer always knows if data is real.
@@ -27,7 +29,9 @@ export function stormDetails(s) {
     ['Name', dash(s.name)],
     ['Category / Class', dash(s.classLabel || s.cat)],
     ['Event', dash(s.event)],
-    ['Wind', dash(s.wind, ' mph')],
+    [s.source === 'NWS' ? 'Max wind gust' : 'Wind', dash(s.wind, ' mph')],
+    ['Max hail', dash(s.hail, ' in')],
+    ['Tornado detection', dash(s.detection)],
     ['Pressure', dash(s.pressure, ' mb')],
     ['Heading', dash(s.heading)],
     ['Forward Speed', dash(s.speed, ' mph')],
@@ -36,9 +40,11 @@ export function stormDetails(s) {
   ].filter(([, v]) => v !== '—' || true); // keep all rows (— is meaningful)
   // Notes: NWS headline/area, or the NHC approximate-track caveat.
   let note = '';
-  if (s.headline) note = `<div class="note">${s.headline}${s.areaDesc ? '<br><small>' + s.areaDesc + '</small>' : ''}</div>`;
+  if (s.headline) note = `<div class="note">${esc(s.headline)}${s.areaDesc ? '<br><small>' + esc(s.areaDesc) + '</small>' : ''}</div>`;
   else note = `<div class="note">Storm inspector: track history, forecast path, intensity trace and affected areas will expand here.</div>`;
-  if (s.trackApprox) {
+  if (s.trackApprox && s.source === 'NWS') {
+    note += `<div class="note" style="border-color:rgba(56,224,255,.5)">⚠ The dashed path is the next hour <b>if the reported motion holds</b>. It is not an NWS forecast; storms can turn.</div>`;
+  } else if (s.trackApprox) {
     note += `<div class="note" style="border-color:rgba(56,224,255,.5)">⚠ Forward track shown is <b>approximate</b> — derived from the reported motion vector, <b>not</b> the official NHC forecast cone.</div>`;
   }
 

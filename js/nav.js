@@ -101,6 +101,16 @@ function initScenarioButtons() {
   });
 }
 
+// Re-draw an open workspace tab after a data refresh.
+export function refreshWorkspace() {
+  const active = document.querySelector('.nav .tab.active');
+  if (!active || active.textContent.trim() === 'Mission Ctrl') return;
+  const body = document.getElementById('wsBody');
+  const top = body.scrollTop;
+  showWorkspace(active.textContent.trim());
+  body.scrollTop = top;
+}
+
 export function initNav() {
   initTabs();
   initModeStrip();

@@ -36,6 +36,25 @@ analytics, on top of a source-abstraction data layer that ingests live
 > Every object carries a provenance tag (`observed` / `forecast` / `simulated`) and
 > simulated objects are visibly marked **SIM**.
 
+## Live updates
+
+Live NWS alerts are the default. The app checks every 60 seconds, pauses while the
+tab is hidden, and catches up when you return. If a refresh fails, the last real
+alerts stay on screen marked **Stale**. Use the panel on the map to switch data
+source or refresh now.
+
+Where NWS reports storm motion, cards show heading, speed, gust and hail, and
+the map draws the next hour if that motion holds (an estimate, not a forecast).
+The trail behind a storm covers only the time the page has been open. Sort by
+latest, severity or distance. The layout works on phones.
+
+## Deploy on Netlify
+
+Import this repository in Netlify ("Add new project" → "Import an existing
+project"). No build command; publish directory is the repository root. On a
+`*.netlify.app` address, NHC tropical cyclones load through the rewrite in
+[`_redirects`](_redirects), so the Cloudflare Worker is not needed.
+
 ## Data sources
 
 The app loads through a source abstraction (`js/datasource.js`) with three modes:
@@ -82,7 +101,7 @@ If a live source fails, the app falls back to concept data (Mode shows `Fallback
 NHC is parked the on-screen status notice says so, so missing cyclones are never silently
 implied to be "no storms."
 
-Default is `mock`. Switch at runtime from the browser console (no rebuild):
+Default is `both`. Switch at runtime from the browser console (no rebuild):
 
 ```js
 WARP.setMode('nws');   // live NWS alerts (US only); NHC parked unless a proxy is set

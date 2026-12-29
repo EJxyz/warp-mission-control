@@ -5,6 +5,9 @@
 // Simulation flags / playback state.
 export const sim = {
   selected: 'H1',
+  sort: 'latest',
+  filter: 'all',
+  here: null, // user position, only after they choose "Nearest to me"
   paused: false,
   playing: false,
   speed: 1,
@@ -38,7 +41,7 @@ export const appData = {
 
 // Active data source mode. Change + reload to switch between concept and live data.
 export const config = {
-  mode: 'mock', // 'mock' | 'nws' | 'both'
+  mode: 'both', // 'mock' | 'nws' | 'both' — live weather by default
   // NHC (tropical cyclones) is CORS-blocked in browsers, so it is parked by
   // default. To enable it, set this to a CORS-enabled proxy URL that returns the
   // same CurrentStorms.json shape (see README). null = NHC disabled.
