@@ -5,6 +5,9 @@
 // Simulation flags / playback state.
 export const sim = {
   selected: 'H1',
+  sort: 'latest',
+  filter: 'all',
+  here: null, // user position, only after they choose "Nearest to me"
   paused: false,
   playing: false,
   speed: 1,

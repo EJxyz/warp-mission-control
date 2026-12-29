@@ -19,7 +19,8 @@ const CODES = {
 export function alertKey(s) {
   const m = /\.([A-Z]{4}\.[A-Z]{2}\.[A-Z]\.\d{4})\./.exec(s.vtec || '');
   // One VTEC event can cover several alert areas, so the area is part of the key.
-  return m ? `${m[1]}|${s.areaDesc || ''}` : String(s.alertId || s.id);
+  // A tracked storm is one moving cell, so its county list may change.
+  return m ? (s.motionAt ? m[1] : `${m[1]}|${s.areaDesc || ''}`) : String(s.alertId || s.id);
 }
 
 export function hasEnded(s, now = Date.now()) {
@@ -78,6 +79,12 @@ export function mergeRefresh(prev, next, { label = s => s, now = Date.now() } = 
       const old = before.get(s.id);
       // Simulated storms keep their played-back / dragged state.
       if (old && !isReal(s.provenance)) return old;
+      if (hadLive && isReal(s.provenance)) s.firstSeen = old ? old.firstSeen : now;
+      // Trail of positions NWS has reported while this page has been open.
+      if (s.motionAt) {
+        const trail = old && old.track ? old.track : [];
+        s.track = old && old.motionAt === s.motionAt ? trail : [...trail, [s.lat, s.lng]].slice(-30);
+      }
       // Keep computed exposure while the warning area is unchanged.
       if (old && JSON.stringify(old.alertGeometry) === JSON.stringify(s.alertGeometry)) {
         if (old._popEstimate) s._popEstimate = old._popEstimate;

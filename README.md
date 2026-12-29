@@ -43,6 +43,11 @@ tab is hidden, and catches up when you return. If a refresh fails, the last real
 alerts stay on screen marked **Stale**. Use the panel on the map to switch data
 source or refresh now.
 
+Where NWS reports storm motion, cards show heading, speed, gust and hail, and
+the map draws the next hour if that motion holds (an estimate, not a forecast).
+The trail behind a storm covers only the time the page has been open. Sort by
+latest, severity or distance. The layout works on phones.
+
 ## Deploy on Netlify
 
 Import this repository in Netlify ("Add new project" → "Import an existing

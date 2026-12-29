@@ -6,7 +6,7 @@ import { initModal } from './modal.js';
 import { initMap, drawObjects, applyToggles, showFacilities } from './map.js';
 import { initCharts, rebuildCharts, recordHistory, clearHistory } from './charts.js';
 import { createPoller, createLabeller, mergeRefresh } from './live.js';
-import { renderStormList, updateSummary, renderPulses, renderThumbs } from './panels.js';
+import { renderStormList, updateSummary, renderPulses, renderThumbs, initListControls } from './panels.js';
 import { initTimeline } from './timeline.js';
 import { initNav, refreshWorkspace } from './nav.js';
 import { setPopulationSource } from './population.js';
@@ -29,7 +29,7 @@ function statusEl() {
       </div>
       <div id="sourceMsg" role="status"></div>
       <div id="sourceAge"></div>`;
-    document.body.appendChild(el);
+    document.querySelector('.map-wrap').appendChild(el);
     el.querySelector('#modeSelect').value = config.mode;
     el.querySelector('#modeSelect').onchange = e => window.WARP.setMode(e.target.value);
     el.querySelector('#refreshBtn').onclick = () => poller.run();
@@ -73,6 +73,7 @@ function setSourceNotice(meta) {
   } else {
     const parts = [];
     if (src.nws && !src.nws.error) parts.push(`NWS alerts: ${src.nws.mappedStorms ?? '?'} storms`);
+    if (src.nws && src.nws.unmapped) parts.push(`${src.nws.unmapped} more without a map shape (check weather.gov)`);
     if (src.nws && src.nws.error) { tone = 'warn'; parts.push(`NWS failed (${src.nws.error})`); }
     if (src.nhc && src.nhc.parked) { tone = tone === 'ok' ? 'info' : tone; parts.push('NHC cyclones parked (needs proxy)'); }
     else if (src.nhc && src.nhc.error) { tone = 'warn'; parts.push(`NHC failed (${src.nhc.error})`); }
@@ -119,6 +120,7 @@ async function boot() {
   initMap();
 
   // 4. Panels (storm list, summary, EMP manager, imagery thumbnails).
+  initListControls();
   renderStormList();
   updateSummary();
   renderPulses();

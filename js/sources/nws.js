@@ -19,6 +19,46 @@
 //   Live hurricane positions + tracks come from the NHC source (sources/nhc.js).
 
 import { makeStorm, Provenance } from '../model.js';
+import { synthTrack } from './nhc.js';
+
+const KT_TO_MPH = 1.15078;
+const COMPASS = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];
+
+// Parse "<time>...storm...250DEG...19KT...34.65,-102.78[ lat,lng ...]".
+// The bearing is where the storm is coming FROM, so the heading is flipped.
+// Several points describe a line of storms; their mean is used as its position.
+export function parseMotion(text) {
+  const m = /^(.+?)\.\.\.[^.]+\.\.\.(\d{1,3})DEG\.\.\.(\d{1,3})KT\.\.\.(.+)$/.exec(String(text || '').trim());
+  if (!m) return null;
+  const pts = m[4].trim().split(/\s+/).map(p => p.split(',').map(Number))
+    .filter(p => p.length === 2 && p.every(Number.isFinite));
+  if (!pts.length) return null;
+  const mean = i => +(pts.reduce((a, p) => a + p[i], 0) / pts.length).toFixed(3);
+  return { at: m[1], headingDeg: (Number(m[2]) + 180) % 360, kt: Number(m[3]), lat: mean(0), lng: mean(1) };
+}
+
+// Storm movement and hazard details, only where NWS actually reports them.
+function tracking(params = {}) {
+  const first = k => Array.isArray(params[k]) ? params[k][0] : undefined;
+  const out = {};
+  const gust = parseInt(first('maxWindGust'), 10);
+  if (gust > 0) out.wind = gust;
+  const hail = parseFloat(first('maxHailSize'));
+  if (hail > 0) out.hail = hail;
+  if (first('tornadoDetection')) out.detection = first('tornadoDetection');
+  const mo = parseMotion(first('eventMotionDescription'));
+  if (mo) {
+    out.lat = mo.lat; out.lng = mo.lng; out.motionAt = mo.at;
+    out.speed = Math.round(mo.kt * KT_TO_MPH);
+    if (mo.kt > 0) {
+      out.heading = COMPASS[Math.round(mo.headingDeg / 22.5) % 16];
+      // Next hour in 15-minute steps, assuming the motion holds.
+      out.proj = synthTrack(mo.lat, mo.lng, mo.headingDeg, mo.kt, 4, .25);
+      out.trackApprox = true;
+    }
+  }
+  return out;
+}
 
 const BASE = 'https://api.weather.gov';
 
@@ -105,12 +145,14 @@ export function adaptAlert(feature, i) {
     instruction: p.instruction,
     intensity: sev.intensity,
     color: sev.color,
+    sentAt: p.sent || p.effective,
+    ...tracking(p.parameters),
     // The real warning-area polygon (GeoJSON geometry, [lng,lat] rings). Drawn on
     // the map and used for the population-in-harm's-way estimate. The centroid
     // (lat/lng above) is kept only as a label/marker anchor.
     alertGeometry: feature.geometry
-    // NOTE: no synthetic `wind`/`pressure`/`track`/`proj` — we do not invent
-    // values for real data. UI must tolerate these being undefined.
+    // `wind` (max gust), `heading`, `speed` and `proj` exist only when NWS
+    // reports them. UI must tolerate these being undefined.
   });
 }
 
@@ -160,6 +202,9 @@ export async function load({ area, max = 200, timeoutMs = 12000 } = {}) {
       fetchedAt: new Date().toISOString(),
       totalAlerts: features.length,
       mappedStorms: storms.length,
+      // Zone-based alerts (many watches, hurricane warnings) carry no shape.
+      unmapped: features.filter(f => f.properties && f.properties.messageType !== 'Cancel'
+        && STORM_EVENTS.includes(f.properties.event) && !centroid(f.geometry)).length,
       note: 'Live NWS active alerts (US only). Watches shown as forecast, warnings as observed.'
     }
   };

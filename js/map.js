@@ -71,8 +71,9 @@ export function drawObjects() {
         opacity: approx ? .6 : .95
       }).addTo(map);
       layers.tracks.push(s._lead);
-      s._cone = L.polygon(coneFor(s), { color: s.color || '#20bfff', weight: 1, fillColor: s.color || '#20bfff', fillOpacity: approx ? .06 : .10, opacity: approx ? .22 : .35, dashArray: approx ? '3 6' : null }).addTo(map);
-      layers.cones.push(s._cone);
+      // A one-hour storm-cell path gets no cone; the cone is sized for cyclones.
+      s._cone = s.source === 'NWS' ? null : L.polygon(coneFor(s), { color: s.color || '#20bfff', weight: 1, fillColor: s.color || '#20bfff', fillOpacity: approx ? .06 : .10, opacity: approx ? .22 : .35, dashArray: approx ? '3 6' : null }).addTo(map);
+      if (s._cone) layers.cones.push(s._cone);
     } else {
       s._lead = null; s._cone = null;
     }
