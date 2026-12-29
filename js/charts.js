@@ -6,10 +6,34 @@ import { appData, refs } from './state.js';
 // Shared axis styling for workspace charts.
 export const AXIS = { ticks: { color: '#d8eaf2' }, grid: { color: 'rgba(255,255,255,.10)' } };
 
+// Real history of the live alert count, one point per successful refresh.
+const history = [];
+export function recordHistory(count, at = new Date()) {
+  history.push({ t: at.toISOString().slice(11, 16), count });
+  if (history.length > 30) history.shift();
+}
+export function clearHistory() { history.length = 0; }
+
 export function initCharts() {
-  const storms = appData.storms, emps = appData.emps;
+  const emps = appData.emps;
+  const live = !!(appData.meta && appData.meta.lastGoodAt);
+  const storms = appData.storms.slice(0, 8);
+  const title = document.querySelector('#intensityChart').parentElement.querySelector('h3');
+  if (title) title.textContent = live ? 'Live Alerts Over Time (UTC)' : 'Intensity Over Time';
   const labels = ['-60', '-45', '-30', '-15', 'Now'];
-  refs.intensityChart = new Chart(document.getElementById('intensityChart'), {
+  // Live data has no past intensity to plot, so chart what was actually observed.
+  refs.intensityChart = live ? new Chart(document.getElementById('intensityChart'), {
+    type: 'line',
+    data: {
+      labels: history.map(h => h.t),
+      datasets: [{ label: 'Active alerts', data: history.map(h => h.count), borderColor: '#38e0ff', backgroundColor: '#38e0ff', pointRadius: 2, borderWidth: 2 }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false, animation: false,
+      plugins: { legend: { display: false } },
+      scales: { x: AXIS, y: { ...AXIS, beginAtZero: true, ticks: { color: '#d8eaf2', precision: 0 } } }
+    }
+  }) : new Chart(document.getElementById('intensityChart'), {
     type: 'line',
     data: {
       labels,

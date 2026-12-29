@@ -93,6 +93,7 @@ export function adaptAlert(feature, i) {
     certainty: p.certainty,
     urgency: p.urgency,
     messageType: p.messageType,
+    vtec: p.parameters && p.parameters.VTEC && p.parameters.VTEC[0],
     headline: p.headline,
     areaDesc: p.areaDesc,
     effective: p.effective,
@@ -121,7 +122,9 @@ export function adaptAlert(feature, i) {
  * @param {number} [opts.timeoutMs=12000]
  */
 export async function load({ area, max = 200, timeoutMs = 12000 } = {}) {
-  const params = new URLSearchParams({ status: 'actual', message_type: 'alert' });
+  // No message_type filter: ongoing warnings are re-issued as "Update" messages,
+  // and filtering to "Alert" would hide them. Cancellations are dropped below.
+  const params = new URLSearchParams({ status: 'actual' });
   if (area) params.set('area', area);
   const url = `${BASE}/alerts/active?${params.toString()}`;
 
@@ -144,7 +147,11 @@ export async function load({ area, max = 200, timeoutMs = 12000 } = {}) {
   if (!res.ok) throw new Error(`NWS HTTP ${res.status}`);
   const geo = await res.json();
   const features = Array.isArray(geo.features) ? geo.features : [];
-  const storms = features.map(adaptAlert).filter(Boolean).slice(0, max);
+  const storms = features
+    .filter(f => !(f.properties && f.properties.messageType === 'Cancel'))
+    .map(adaptAlert).filter(Boolean)
+    .sort((a, b) => b.intensity - a.intensity) // cap drops the least severe
+    .slice(0, max);
   return {
     storms,
     emps: [], // NWS has no EMP concept — EMP is always simulated (see model.js)

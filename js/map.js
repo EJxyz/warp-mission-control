@@ -146,7 +146,7 @@ function toggleLayer(arr, on) {
   arr.forEach(l => on ? l.addTo(map) : map.removeLayer(l));
 }
 
-function applyToggles() {
+export function applyToggles() {
   const map = refs.map;
   toggleLayer(layers.cloud, document.getElementById('cloudToggle').checked);
   toggleLayer(layers.pulses, document.getElementById('pulseToggle').checked);
@@ -195,4 +195,10 @@ export function initMap() {
   drawObjects();
   addLightning();
   document.querySelectorAll('.right input[type=checkbox]').forEach(x => x.onchange = applyToggles);
+  // The clouds and lightning are decorative, so start them off over live data.
+  if (appData.meta.mode !== 'mock') {
+    document.getElementById('cloudToggle').checked = false;
+    document.getElementById('lightningToggle').checked = false;
+    applyToggles();
+  }
 }

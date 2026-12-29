@@ -49,12 +49,14 @@
 
 
 /* --- On-screen data-source status notice (bottom-left, above the deck) --- */
-.source-status{position:absolute;left:14px;bottom:196px;z-index:640;max-width:340px;padding:7px 11px;border-radius:7px;font-size:11px;font-weight:800;letter-spacing:.2px;line-height:1.35;border:1px solid var(--line);background:rgba(1,8,14,.92);color:#eaf8ff;box-shadow:0 0 18px rgba(0,0,0,.5);pointer-events:none}
+.source-status{position:absolute;left:289px;top:140px;z-index:640;width:300px;padding:7px 11px;border-radius:7px;font-size:11px;font-weight:800;letter-spacing:.2px;line-height:1.35;border:1px solid var(--line);background:rgba(1,8,14,.92);color:#eaf8ff;box-shadow:0 0 18px rgba(0,0,0,.5)}
+.live-controls{display:flex;gap:6px;margin-bottom:6px}.live-controls select{flex:1;height:31px;background:#0b2030;color:#eaf8ff;border:1px solid var(--line);border-radius:5px;font-size:12px}.live-controls .btn{padding:0 10px;font-size:12px}.live-controls .btn:disabled{opacity:.5;cursor:default}#sourceAge{color:var(--muted);font-weight:600}
+.storm-area{margin-top:6px;font-size:11px;color:#cfe1ea;line-height:1.35}
 .source-status[data-tone="ok"]{border-color:rgba(55,224,122,.55)}
 .source-status[data-tone="info"]{border-color:rgba(56,224,255,.55)}
 .source-status[data-tone="warn"]{border-color:rgba(255,158,47,.7);color:#ffe1bd}
 .source-status[data-tone="sim"]{border-color:rgba(166,108,255,.6);color:#e9dcff}
-@media(max-width:1320px){.source-status{bottom:auto;top:70px}}
+@media(max-width:1320px){.source-status{left:259px}}
 
 
 /* --- Life-safety disclaimer (persistent, dismissible) --- */

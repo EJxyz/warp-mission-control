@@ -10,6 +10,8 @@ import { PROVENANCE_META, isReal } from './model.js';
 // Format a possibly-missing numeric/string field (NWS storms lack wind/speed/etc.).
 function fmt(v, suffix = '') { return (v === undefined || v === null || v === '') ? '—' : v + suffix; }
 
+const escapeHtml = v => String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
 // Small colored provenance chip shown on each storm card / row.
 function provChip(entity) {
   const meta = PROVENANCE_META[entity.provenance];
@@ -28,6 +30,9 @@ export function renderStormList() {
   }
   storms.forEach(s => {
     const color = s.color || '#20bfff';
+    const areaLine = s.event
+      ? `<div class="storm-area"><b>${escapeHtml(s.event)}</b><br>${escapeHtml(s.areaDesc || '')}</div>`
+      : '';
     const div = document.createElement('div');
     div.className = 'storm-card ' + (sim.selected === s.id ? 'active' : '') + (isReal(s.provenance) ? '' : ' sim');
     div.style.setProperty('--accent', color);
@@ -39,7 +44,7 @@ export function renderStormList() {
     const facLine = (s._facilities && s._facilities.summary && s._facilities.summary.total)
       ? `<div class="storm-fac">🏥 ${s._facilities.summary.total} critical ${s._facilities.summary.total === 1 ? 'facility' : 'facilities'} <span>(${s._facilities.source})</span></div>`
       : '';
-    div.innerHTML = `<div class="storm-head"><div class="storm-svg" style="color:${color}">${s.type === 'Hurricane' ? hurricaneSvg : tornadoSvg}</div><div><div class="storm-id">${s.id} ${provChip(s)}</div><div class="storm-type">${fmt(s.type)}</div></div><div class="storm-cat">${fmt(s.cat)}</div></div><div class="storm-detail"><span>Wind <b>${fmt(s.wind)}</b></span><span>Exposure <b>${s.pulse !== undefined ? Math.round(s.pulse) + '%' : '—'}</b></span><span>Heading <b>${fmt(s.heading)}</b></span><span>Speed <b>${fmt(s.speed)}</b></span></div><div class="bar"><i style="--v:${intensityPct}%;background:linear-gradient(90deg,${color},var(--green))"></i></div>${popLine}${facLine}`;
+    div.innerHTML = `<div class="storm-head"><div class="storm-svg" style="color:${color}">${s.type === 'Hurricane' ? hurricaneSvg : tornadoSvg}</div><div><div class="storm-id">${s.id} ${provChip(s)}</div><div class="storm-type">${fmt(s.type)}</div></div><div class="storm-cat">${fmt(s.cat)}</div></div><div class="storm-detail"><span>Wind <b>${fmt(s.wind)}</b></span><span>Exposure <b>${s.pulse !== undefined ? Math.round(s.pulse) + '%' : '—'}</b></span><span>Heading <b>${fmt(s.heading)}</b></span><span>Speed <b>${fmt(s.speed)}</b></span></div><div class="bar"><i style="--v:${intensityPct}%;background:linear-gradient(90deg,${color},var(--green))"></i></div>${areaLine}${popLine}${facLine}`;
     div.onclick = () => { sim.selected = s.id; refs.map.setView([s.lat, s.lng], 5); renderStormList(); stormDetails(s); };
     box.appendChild(div);
   });
