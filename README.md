@@ -6,6 +6,12 @@
 
 🔗 **Live demo:** https://ejxyz.github.io/warp-mission-control/
 
+## Live map layers
+
+Under **Layers**: satellite and infrared (NOAA nowCOAST, GOES), lightning strike density
+(nowCOAST, 15 minutes), rain totals (MRMS via Iowa Environmental Mesonet) and wind
+(Open-Meteo model values, free for non-commercial use). All start switched off.
+
 ## Overview
 
 WARP Mission Control is a browser-based situational-awareness dashboard that visualizes

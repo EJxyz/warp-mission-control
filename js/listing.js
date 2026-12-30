@@ -8,7 +8,7 @@ export const FILTERS = {
   flood: s => /Flood/.test(s.event || ''),
   wind: s => s.type === 'Wind',
   winter: s => s.type === 'Winter',
-  marine: s => /Marine/.test(s.event || '')
+  marine: s => /Marine|^(Storm|Gale) Warning$/.test(s.event || '')
 };
 
 export const NEW_MS = 10 * 60 * 1000;
