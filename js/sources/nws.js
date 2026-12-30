@@ -134,6 +134,8 @@ export function adaptAlert(feature, i, zonePos = null) {
     lat: +pos[0].toFixed(3),
     lng: +pos[1].toFixed(3),
     source: 'NWS',
+    // State codes come from the zone/county ids, e.g. "CAZ383" -> CA.
+    states: [...new Set(((p.geocode && p.geocode.UGC) || []).map(u => u.slice(0, 2)))],
     approxPos: !own, // placed at the first affected zone, not a warning polygon
     type: classifyType(p.event),
     event: p.event,

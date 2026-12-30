@@ -60,6 +60,9 @@ location** sorts every listed alert by distance and shows the ones covering you.
 Location stays in the browser, except that coordinates are sent to NWS
 (api.weather.gov) to look up your alerts. Coverage is US only.
 
+Type a **ZIP code** to set your area without sharing location (looked up with
+api.zippopotam.us), or pick a **state** to list only that state's alerts.
+
 ## Deploy on Netlify
 
 Import this repository in Netlify ("Add new project" → "Import an existing

@@ -7,6 +7,7 @@ export const sim = {
   selected: 'H1',
   sort: 'latest',
   filter: 'all',
+  state: '', // two-letter code when viewing one state
   here: null, // user position, only after they choose "Nearest to me"
   paused: false,
   playing: false,
