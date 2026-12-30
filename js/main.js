@@ -6,6 +6,7 @@ import { initModal } from './modal.js';
 import { initMap, drawObjects, applyToggles, showFacilities } from './map.js';
 import { initCharts, rebuildCharts, recordHistory, clearHistory } from './charts.js';
 import { initCalm, syncMode } from './calm.js';
+import { initLayers } from './layers.js';
 import { initLocal, updateRadar, markCovering, refreshMyAlerts } from './local.js';
 import { createPoller, createLabeller, mergeRefresh } from './live.js';
 import { renderStormList, updateSummary, renderPulses, renderThumbs, initListControls } from './panels.js';
@@ -142,7 +143,8 @@ async function boot() {
 
   // 7. Navigation (tabs, mode strip, scenario buttons).
   initNav();
-  initCalm(); // after initNav, so its buttons aren't treated as view tabs
+  initCalm();
+  initLayers(); // after initNav, so its buttons aren't treated as view tabs
 
   // 8. Life-safety disclaimer: shown by default; dismissal is remembered, but it
   // re-appears each new browser session (sessionStorage, not permanent) so it is

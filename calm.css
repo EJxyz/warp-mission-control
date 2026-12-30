@@ -71,3 +71,9 @@ body:not(.calm) .source-status{top:150px}
   .place-bar input,.place-bar select,.place-bar .btn{height:44px;font-size:16px}
   .area-banner,body:not(.calm) .area-banner{margin:8px;left:auto;right:auto}
 }
+
+/* Live map layers */
+body:not([data-mode="mock"]) .toggle.sim-only,body[data-mode="mock"] .toggle.live-only{display:none}
+.layer-note{color:var(--gold);font-size:11px}
+.wind-mark{display:flex;flex-direction:column;align-items:center;pointer-events:none;color:#fff;font-size:11px;font-weight:700;line-height:11px;text-shadow:0 0 3px #000,0 0 3px #000}
+.wind-arrow{display:block;font-size:17px;line-height:18px}

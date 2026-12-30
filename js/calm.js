@@ -5,6 +5,7 @@ import { refs, config } from './state.js';
 import { applyToggles } from './map.js';
 import { renderThumbs } from './panels.js';
 import { toggleReplay, stopReplay, updateRadar } from './local.js';
+import { updateLive } from './layers.js';
 
 const KEY = 'warpLayout';
 const body = () => document.body;
@@ -34,7 +35,9 @@ export function setLayout(calm) {
 
 export function syncMode() {
   body().dataset.mode = config.mode;
+  if (config.mode !== 'mock') { setBox('cloudToggle', false); setBox('lightningToggle', false); applyToggles(); }
   if (body().classList.contains('calm')) calmLayers(true);
+  updateLive();
 }
 
 function button(id, text, parent, onClick, cls = 'btn') {
