@@ -52,6 +52,14 @@ latest, severity or distance. The layout works on phones.
 area** centers on you and lists every NWS alert for your location, including
 zone-wide watches that have no map shape.
 
+## Layout and location
+
+The default **Calm view** puts the map first; Layers, Stats and More hold the
+rest. The **Classic view** button restores the previous screen. **Use my
+location** sorts every listed alert by distance and shows the ones covering you.
+Location stays in the browser, except that coordinates are sent to NWS
+(api.weather.gov) to look up your alerts. Coverage is US only.
+
 ## Deploy on Netlify
 
 Import this repository in Netlify ("Add new project" → "Import an existing

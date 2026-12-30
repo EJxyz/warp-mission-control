@@ -1,0 +1,57 @@
+/* Calm layout. Everything here is scoped to body.calm or is new UI,
+   so switching to Classic view restores the original screen. */
+.layout-btn{flex:0 0 auto;margin-left:auto;height:32px;padding:0 10px;font-size:11px;white-space:nowrap}
+.live-controls .btn{white-space:nowrap}
+.area-banner:not(:empty)~.map-title{display:none}
+.calm-only{display:none}
+.area-banner{position:absolute;z-index:645;left:14px;right:14px;top:12px;max-width:620px;margin:auto;padding:10px 14px;border-radius:8px;border:1px solid var(--line);background:rgba(5,19,31,.95);font-size:13px;line-height:1.4;cursor:pointer}
+.area-banner:empty{display:none}
+.area-banner[data-tone=alert]{border-color:var(--gold);background:rgba(58,43,5,.96)}
+.covers{color:var(--gold)}
+.zone-dot{width:12px;height:12px;border-radius:50%;border:2px solid #fff}
+.radar-legend{position:absolute;z-index:642;left:14px;bottom:14px;padding:8px 12px;border-radius:8px;border:1px solid var(--line);background:rgba(5,19,31,.93);font-size:11px;width:190px}
+.radar-legend[hidden]{display:none}
+.radar-legend .ramp{height:8px;border-radius:4px;margin:6px 0 2px;background:linear-gradient(90deg,#04e9e7,#019ff4,#02fd02,#008e00,#fdf802,#fd9500,#fd0000,#d40000,#f800fd)}
+.radar-legend .ramp-ends{display:flex;justify-content:space-between;color:var(--muted)}
+.radar-legend .btn{width:100%;height:30px;margin-top:6px;font-size:12px}
+
+/* Classic view keeps the new banner and legend out of the way of its own panels. */
+body:not(.calm) .radar-legend{left:auto;right:14px;bottom:auto;top:70px}
+
+body.calm .topbar{grid-template-columns:auto 1fr;display:grid}
+body.calm .telemetry,body.calm .brand small,body.calm .map-title,body.calm .thumbs{display:none}
+body.calm .calm-only{display:block}
+body.calm .nav .tab:nth-child(3),body.calm .nav .tab:nth-child(4),body.calm .nav .tab:nth-child(5),body.calm .nav .tab:nth-child(7){display:none}
+body.calm.show-more .nav .tab{display:block}
+body.calm .nav button.tab{background:none;border:0;color:inherit;font:inherit;font-weight:900;text-transform:uppercase;cursor:pointer}
+body.calm .main{grid-template-columns:300px 1fr;position:relative}
+body.calm.hide-list .main{grid-template-columns:0 1fr}
+body.calm.hide-list .left{display:none}
+body.calm.hide-list .map-wrap{grid-column:1 / -1}
+body.calm:not(.show-stats) .deck{display:none}
+body.calm .right{display:none}
+body.calm.show-layers .right{display:block;position:absolute;right:170px;top:8px;bottom:8px;width:270px;overflow:auto;z-index:900;background:var(--panel,#05131f);border:1px solid var(--line);border-radius:10px}
+body.calm[data-mode=both] .right .control-block:first-child,body.calm[data-mode=nws] .right .control-block:first-child,body.calm[data-mode=nws] .right .control-block:nth-child(n+3){display:none}
+body.calm[data-mode=both] .footer,body.calm[data-mode=nws] .footer{display:none}
+body.calm .calm-tools{position:absolute;right:12px;top:78px;z-index:643;width:148px}
+body.calm .calm-tools .btn{width:100%;margin-bottom:8px;height:38px;font-size:12px}
+body.calm .source-status{top:auto;bottom:14px;left:220px;width:420px}
+@media(min-width:801px){body.calm[data-mode=both] #app.app,body.calm[data-mode=nws] #app.app{grid-template-rows:62px 1fr}}
+body.calm.show-stats .source-status,body.calm.show-stats .radar-legend{display:none}
+body.calm .storm-card:not(.active) .storm-detail,body.calm .storm-card:not(.active) .storm-pop,body.calm .storm-card:not(.active) .storm-fac,body.calm .storm-card .bar{display:none}
+
+@media(max-width:800px){
+  .area-banner{position:static;order:-2;margin:8px;max-width:none}
+  .radar-legend,body:not(.calm) .radar-legend{position:static;order:0;width:auto;margin:8px}
+  .radar-legend .btn{height:44px}
+  body.calm .topbar{display:block}
+  body.calm .main{display:flex}
+  body.calm .calm-tools{position:static;order:0;width:auto;display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:0 8px}
+  body.calm .calm-tools .btn{height:44px;margin:0}
+  body.calm #listBtn{display:none}
+  body.calm .source-status{position:static;order:-1;width:auto}
+  .live-controls{flex-wrap:wrap}.live-controls select{flex:1 0 100%}.live-controls .btn{flex:1}
+  body.calm.show-stats .source-status,body.calm.show-stats .radar-legend{display:block}
+  body.calm.show-layers .right{position:static;width:auto;order:0;margin:8px}
+  body.calm .deck{order:0}
+}

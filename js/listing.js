@@ -6,6 +6,8 @@ export const FILTERS = {
   thunder: s => /Thunderstorm/.test(s.event || ''),
   tropical: s => s.type === 'Hurricane',
   flood: s => /Flood/.test(s.event || ''),
+  wind: s => s.type === 'Wind',
+  winter: s => s.type === 'Winter',
   marine: s => /Marine/.test(s.event || '')
 };
 
@@ -21,7 +23,7 @@ export function milesBetween(a, b) {
 export function arrange(storms, { sort = 'latest', filter = 'all', here = null } = {}) {
   const time = s => Date.parse(s.sentAt || s.lastUpdate || '') || 0;
   const by = sort === 'severe' ? (a, b) => (b.intensity || 0) - (a.intensity || 0)
-    : sort === 'near' && here ? (a, b) => milesBetween(here, a) - milesBetween(here, b)
+    : sort === 'near' && here ? (a, b) => (b.coversMe ? 1 : 0) - (a.coversMe ? 1 : 0) || milesBetween(here, a) - milesBetween(here, b)
     : (a, b) => time(b) - time(a);
   return storms.filter(FILTERS[filter] || FILTERS.all).sort(by);
 }
