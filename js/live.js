@@ -11,7 +11,10 @@ const CODES = {
   'Hurricane Warning': 'HUW', 'Hurricane Watch': 'HUA',
   'Tropical Storm Warning': 'TRW', 'Tropical Storm Watch': 'TRA',
   'Storm Surge Warning': 'SSW', 'Storm Surge Watch': 'SSA',
-  'Special Marine Warning': 'SMW', 'Flash Flood Warning': 'FFW'
+  'Special Marine Warning': 'SMW', 'Flash Flood Warning': 'FFW',
+  'Flood Warning': 'FLW', 'Flood Watch': 'FLA',
+  'High Wind Warning': 'HWW', 'High Wind Watch': 'HWA',
+  'Winter Storm Warning': 'WSW', 'Winter Storm Watch': 'WSA', 'Blizzard Warning': 'BZW'
 };
 
 // Stable identity across alert updates: NWS issues a new id for every update,

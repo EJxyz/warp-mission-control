@@ -1,7 +1,7 @@
 // Left/right dashboard panels: storm list, mission summary, status table,
 // pulse manager, and the imagery thumbnail tiles.
 
-import { hurricaneSvg, tornadoSvg } from './data.js';
+import { stormGlyph } from './data.js';
 import { sim, refs, appData } from './state.js';
 import { stormDetails, pulseDetails } from './details.js';
 import { showModal } from './modal.js';
@@ -30,14 +30,16 @@ export function renderStormList() {
     box.innerHTML = `<div class="empty-note">${storms.length ? 'No storms match this filter.' : 'No mapped storms right now. This does not mean every area is safe.'}</div>`;
     return;
   }
-  shown.forEach(s => {
+  if (shown.length > 100) box.insertAdjacentHTML('beforeend', `<div class="empty-note">Showing 100 of ${shown.length}. Use the filter or sort to narrow down.</div>`);
+  shown.slice(0, 100).forEach(s => {
     const color = s.color || '#20bfff';
     const areaLine = s.event
       ? `<div class="storm-area"><b>${escapeHtml(s.event)}</b><br>${escapeHtml(s.areaDesc || '')}</div>`
       : '';
     const meta = [
       s.sentAt ? `Updated ${ago(s.sentAt)}` : '',
-      sim.here && sim.sort === 'near' ? `≈ ${Math.round(milesBetween(sim.here, s))} mi away` : '',
+      s.coversMe ? '<b class="covers">Covers your location</b>' : (sim.here ? `≈ ${Math.round(milesBetween(sim.here, s))} mi away` : ''),
+      s.approxPos ? 'approximate position' : '',
       s.detection ? escapeHtml(s.detection.toLowerCase()) : '',
       s.hail ? `hail ${s.hail} in` : ''
     ].filter(Boolean).join(' · ');
@@ -54,7 +56,7 @@ export function renderStormList() {
     const facLine = (s._facilities && s._facilities.summary && s._facilities.summary.total)
       ? `<div class="storm-fac">🏥 ${s._facilities.summary.total} critical ${s._facilities.summary.total === 1 ? 'facility' : 'facilities'} <span>(${s._facilities.source})</span></div>`
       : '';
-    div.innerHTML = `<div class="storm-head"><div class="storm-svg" style="color:${color}">${s.type === 'Hurricane' ? hurricaneSvg : tornadoSvg}</div><div><div class="storm-id">${s.id} ${provChip(s)}${isNew}</div><div class="storm-type">${fmt(s.type)}</div></div><div class="storm-cat">${fmt(s.cat)}</div></div><div class="storm-detail"><span>${s.source === 'NWS' ? 'Gust' : 'Wind'} <b>${fmt(s.wind)}</b></span><span>Exposure <b>${s.pulse !== undefined ? Math.round(s.pulse) + '%' : '—'}</b></span><span>Heading <b>${fmt(s.heading)}</b></span><span>Speed <b>${fmt(s.speed)}</b></span></div><div class="bar"><i style="--v:${intensityPct}%;background:linear-gradient(90deg,${color},var(--green))"></i></div>${areaLine}${metaLine}${popLine}${facLine}`;
+    div.innerHTML = `<div class="storm-head"><div class="storm-svg" style="color:${color}">${stormGlyph(s)}</div><div><div class="storm-id">${s.id} ${provChip(s)}${isNew}</div><div class="storm-type">${fmt(s.type)}</div></div><div class="storm-cat">${fmt(s.cat)}</div></div><div class="storm-detail"><span>${s.source === 'NWS' ? 'Gust' : 'Wind'} <b>${fmt(s.wind)}</b></span><span>Exposure <b>${s.pulse !== undefined ? Math.round(s.pulse) + '%' : '—'}</b></span><span>Heading <b>${fmt(s.heading)}</b></span><span>Speed <b>${fmt(s.speed)}</b></span></div><div class="bar"><i style="--v:${intensityPct}%;background:linear-gradient(90deg,${color},var(--green))"></i></div>${areaLine}${metaLine}${popLine}${facLine}`;
     div.onclick = () => {
       sim.selected = s.id;
       if (s._area) refs.map.fitBounds(s._area.getBounds(), { maxZoom: 7 });
@@ -70,14 +72,8 @@ export function initListControls() {
   const sort = document.getElementById('sortSelect'), filter = document.getElementById('filterSelect');
   filter.onchange = () => { sim.filter = filter.value; renderStormList(); };
   sort.onchange = () => {
-    if (sort.value !== 'near' || sim.here) { sim.sort = sort.value; renderStormList(); return; }
-    const fail = () => { sort.value = sim.sort; sort.title = 'Location unavailable'; alert('Your location is unavailable, so storms can\'t be sorted by distance.'); };
-    if (!navigator.geolocation) return fail();
-    // Used only in this tab for sorting; never stored or sent anywhere.
-    navigator.geolocation.getCurrentPosition(p => {
-      sim.here = { lat: p.coords.latitude, lng: p.coords.longitude };
-      sim.sort = 'near'; renderStormList();
-    }, fail, { timeout: 10000 });
+    if (sort.value === 'near' && !sim.here) { sort.value = sim.sort; document.getElementById('myAreaBtn').click(); return; }
+    sim.sort = sort.value; renderStormList();
   };
 }
 

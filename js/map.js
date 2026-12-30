@@ -1,7 +1,7 @@
 // Leaflet map: base layers, labels, storm/pulse markers, tracks, cones,
 // lightning, and layer toggles. L is loaded globally from the Leaflet CDN.
 
-import { hurricaneSvg, tornadoSvg } from './data.js';
+import { stormGlyph } from './data.js';
 import { layers, sim, refs, appData } from './state.js';
 import { stormDetails, pulseDetails, showState } from './details.js';
 import { renderStormList, updateSummary } from './panels.js';
@@ -15,7 +15,9 @@ function provBadge(entity) {
 }
 
 function makeStormIcon(s) {
-  const type = s.type === 'Hurricane' ? hurricaneSvg : tornadoSvg;
+  // Zone-based alerts get a small dot so hundreds of them don't bury the map.
+  if (s.approxPos) return L.divIcon({ html: `<div class="zone-dot" style="background:${s.color || '#20bfff'}" title="${s.id}"></div>`, className: '', iconSize: [12, 12] });
+  const type = stormGlyph(s);
   return L.divIcon({ html: `<div class="storm-marker" style="color:${s.color || '#20bfff'}">${type}</div><div class="marker-tag">${s.id}</div>${provBadge(s)}`, className: '', iconSize: [72, 46] });
 }
 function makePulseIcon(p) {

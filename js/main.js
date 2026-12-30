@@ -5,7 +5,8 @@ import { load } from './datasource.js';
 import { initModal } from './modal.js';
 import { initMap, drawObjects, applyToggles, showFacilities } from './map.js';
 import { initCharts, rebuildCharts, recordHistory, clearHistory } from './charts.js';
-import { initLocal, updateRadar } from './local.js';
+import { initCalm, syncMode } from './calm.js';
+import { initLocal, updateRadar, markCovering, refreshMyAlerts } from './local.js';
 import { createPoller, createLabeller, mergeRefresh } from './live.js';
 import { renderStormList, updateSummary, renderPulses, renderThumbs, initListControls } from './panels.js';
 import { initTimeline } from './timeline.js';
@@ -27,7 +28,7 @@ function statusEl() {
           <option value="mock">Concept demo</option>
         </select>
         <button class="btn" id="refreshBtn">↻ Refresh</button>
-        <button class="btn" id="myAreaBtn">📍 My area</button>
+        <button class="btn" id="myAreaBtn">📍 Use my location</button>
       </div>
       <div id="sourceMsg" role="status"></div>
       <div id="sourceAge"></div>`;
@@ -75,7 +76,7 @@ function setSourceNotice(meta) {
   } else {
     const parts = [];
     if (src.nws && !src.nws.error) parts.push(`NWS alerts: ${src.nws.mappedStorms ?? '?'} storms`);
-    if (src.nws && src.nws.unmapped) parts.push(`${src.nws.unmapped} more without a map shape (check weather.gov)`);
+    if (src.nws && src.nws.unmapped) parts.push(`${src.nws.unmapped} more not placed yet`);
     if (src.nws && src.nws.error) { tone = 'warn'; parts.push(`NWS failed (${src.nws.error})`); }
     if (src.nhc && src.nhc.parked) { tone = tone === 'ok' ? 'info' : tone; parts.push('NHC cyclones parked (needs proxy)'); }
     else if (src.nhc && src.nhc.error) { tone = 'warn'; parts.push(`NHC failed (${src.nhc.error})`); }
@@ -137,6 +138,7 @@ async function boot() {
 
   // 7. Navigation (tabs, mode strip, scenario buttons).
   initNav();
+  initCalm(); // after initNav, so its buttons aren't treated as view tabs
 
   // 8. Life-safety disclaimer: shown by default; dismissal is remembered, but it
   // re-appears each new browser session (sessionStorage, not permanent) so it is
@@ -186,9 +188,12 @@ async function reload() {
   const { added } = await fetchAndMerge();
   setSourceNotice(appData.meta);
   if (added) document.getElementById('sourceMsg').textContent += ` · ${added} new alert${added === 1 ? '' : 's'}`;
+  markCovering();
   drawObjects();
   applyToggles();
+  syncMode();
   updateRadar();
+  refreshMyAlerts();
   const selected = appData.storms.find(s => s.id === sim.selected);
   if (selected && selected._facilities) showFacilities(selected._facilities.facilities);
   rebuildCharts();

@@ -20,6 +20,7 @@
 
 import { makeStorm, Provenance } from '../model.js';
 import { synthTrack } from './nhc.js';
+import { resolveZones, zonePosition } from './zones.js';
 
 const KT_TO_MPH = 1.15078;
 const COMPASS = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];
@@ -69,7 +70,10 @@ export const STORM_EVENTS = [
   'Hurricane Warning', 'Hurricane Watch',
   'Tropical Storm Warning', 'Tropical Storm Watch',
   'Storm Surge Warning', 'Storm Surge Watch',
-  'Special Marine Warning', 'Flash Flood Warning'
+  'Special Marine Warning', 'Flash Flood Warning',
+  'Flood Warning', 'Flood Watch',
+  'High Wind Warning', 'High Wind Watch',
+  'Winter Storm Warning', 'Winter Storm Watch', 'Blizzard Warning'
 ];
 
 // Map NWS severity → a 0..1 intensity proxy + a display color.
@@ -85,6 +89,9 @@ const SEVERITY = {
 export function classifyType(event = '') {
   if (/Hurricane|Tropical|Surge/i.test(event)) return 'Hurricane';
   if (/Tornado/i.test(event)) return 'Tornado';
+  if (/Flood/i.test(event)) return 'Flood';
+  if (/High Wind/i.test(event)) return 'Wind';
+  if (/Winter|Blizzard/i.test(event)) return 'Winter';
   return 'Storm';
 }
 
@@ -113,11 +120,12 @@ export function centroid(geometry) {
   return n ? [sy / n, sx / n] : null;
 }
 
-export function adaptAlert(feature, i) {
+export function adaptAlert(feature, i, zonePos = null) {
   const p = feature.properties || {};
   if (!STORM_EVENTS.includes(p.event)) return null;
-  const pos = centroid(feature.geometry);
-  if (!pos) return null; // no mappable geometry (zone-based alert)
+  const own = centroid(feature.geometry);
+  const pos = own || zonePos;
+  if (!pos) return null; // no polygon, and its zone isn't looked up yet
   const sev = SEVERITY[p.severity] || SEVERITY.Unknown;
   return makeStorm({
     id: p.id || feature.id || `NWS-${i}`,
@@ -126,6 +134,7 @@ export function adaptAlert(feature, i) {
     lat: +pos[0].toFixed(3),
     lng: +pos[1].toFixed(3),
     source: 'NWS',
+    approxPos: !own, // placed at the first affected zone, not a warning polygon
     type: classifyType(p.event),
     event: p.event,
     cat: p.severity || 'Unknown',
@@ -163,7 +172,7 @@ export function adaptAlert(feature, i) {
  * @param {number} [opts.max=200]   client-side cap on mapped storms (API has no `limit`)
  * @param {number} [opts.timeoutMs=12000]
  */
-export async function load({ area, max = 200, timeoutMs = 12000 } = {}) {
+export async function load({ area, max = 600, timeoutMs = 12000 } = {}) {
   // No message_type filter: ongoing warnings are re-issued as "Update" messages,
   // and filtering to "Alert" would hide them. Cancellations are dropped below.
   const params = new URLSearchParams({ status: 'actual' });
@@ -189,9 +198,12 @@ export async function load({ area, max = 200, timeoutMs = 12000 } = {}) {
   if (!res.ok) throw new Error(`NWS HTTP ${res.status}`);
   const geo = await res.json();
   const features = Array.isArray(geo.features) ? geo.features : [];
-  const storms = features
-    .filter(f => !(f.properties && f.properties.messageType === 'Cancel'))
-    .map(adaptAlert).filter(Boolean)
+  const wanted = features.filter(f => f.properties && f.properties.messageType !== 'Cancel'
+    && STORM_EVENTS.includes(f.properties.event));
+  const zoneOnly = wanted.filter(f => !centroid(f.geometry));
+  await resolveZones(zoneOnly);
+  const storms = wanted
+    .map((f, i) => adaptAlert(f, i, zonePosition(f))).filter(Boolean)
     .sort((a, b) => b.intensity - a.intensity) // cap drops the least severe
     .slice(0, max);
   return {
@@ -203,8 +215,7 @@ export async function load({ area, max = 200, timeoutMs = 12000 } = {}) {
       totalAlerts: features.length,
       mappedStorms: storms.length,
       // Zone-based alerts (many watches, hurricane warnings) carry no shape.
-      unmapped: features.filter(f => f.properties && f.properties.messageType !== 'Cancel'
-        && STORM_EVENTS.includes(f.properties.event) && !centroid(f.geometry)).length,
+      unmapped: zoneOnly.filter(f => !zonePosition(f)).length,
       note: 'Live NWS active alerts (US only). Watches shown as forecast, warnings as observed.'
     }
   };

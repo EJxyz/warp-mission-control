@@ -23,3 +23,9 @@ export const pulses = [
   {id:'P5',lat:29,lng:-86,impact:56,power:'Medium'},
   {id:'P6',lat:17,lng:-66,impact:58,power:'Low'}
 ];
+
+export function stormGlyph(s) {
+  const glyph = { Flood: '💧', Wind: '💨', Winter: '❄️', Storm: '⛈️' }[s.type];
+  if (glyph) return `<span style="font-size:22px">${glyph}</span>`;
+  return s.type === 'Hurricane' ? hurricaneSvg : tornadoSvg;
+}
