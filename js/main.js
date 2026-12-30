@@ -97,10 +97,14 @@ function setSourceNotice(meta) {
   console.info('WARP data source:', meta.mode, meta);
 }
 
+// Your deployed Cloudflare Worker (see proxy/README.md). Paste its URL here to
+// turn on hurricane tracks for every visitor.
+const NHC_PROXY_URL = '';
+
 // Netlify serves NHC through a same-origin rewrite (see _redirects), so no
 // separate proxy is needed there.
 function defaultNhcUrl() {
-  return /\.netlify\.app$/.test(location.hostname) ? '/api/nhc' : null;
+  return /\.netlify\.app$/.test(location.hostname) ? '/api/nhc' : NHC_PROXY_URL || null;
 }
 
 async function boot() {

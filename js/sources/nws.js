@@ -18,6 +18,7 @@
 // - This is alerts data, not hurricane track vectors — no synthetic track/proj here.
 //   Live hurricane positions + tracks come from the NHC source (sources/nhc.js).
 
+import { STATES } from '../states.js';
 import { makeStorm, Provenance } from '../model.js';
 import { synthTrack } from './nhc.js';
 import { resolveZones, zonePosition } from './zones.js';
@@ -70,7 +71,7 @@ export const STORM_EVENTS = [
   'Hurricane Warning', 'Hurricane Watch',
   'Tropical Storm Warning', 'Tropical Storm Watch',
   'Storm Surge Warning', 'Storm Surge Watch',
-  'Special Marine Warning', 'Flash Flood Warning',
+  'Special Marine Warning', 'Storm Warning', 'Gale Warning', 'Flash Flood Warning',
   'Flood Warning', 'Flood Watch',
   'High Wind Warning', 'High Wind Watch',
   'Winter Storm Warning', 'Winter Storm Watch', 'Blizzard Warning'
@@ -90,7 +91,7 @@ export function classifyType(event = '') {
   if (/Hurricane|Tropical|Surge/i.test(event)) return 'Hurricane';
   if (/Tornado/i.test(event)) return 'Tornado';
   if (/Flood/i.test(event)) return 'Flood';
-  if (/High Wind/i.test(event)) return 'Wind';
+  if (/High Wind|^(Storm|Gale) Warning$/i.test(event)) return 'Wind';
   if (/Winter|Blizzard/i.test(event)) return 'Winter';
   return 'Storm';
 }
@@ -120,6 +121,15 @@ export function centroid(geometry) {
   return n ? [sy / n, sx / n] : null;
 }
 
+// State codes come from the zone/county ids, e.g. "CAZ383" -> CA. Offshore zones
+// (e.g. "PZZ645") name no state, so use the issuing office's: "... Oxnard CA".
+function statesOf(p) {
+  const codes = ((p.geocode && p.geocode.UGC) || []).map(u => u.slice(0, 2));
+  const office = / ([A-Z]{2})$/.exec(p.senderName || '');
+  if (office && STATES[office[1]] && codes.some(c => !STATES[c])) codes.push(office[1]);
+  return [...new Set(codes)];
+}
+
 export function adaptAlert(feature, i, zonePos = null) {
   const p = feature.properties || {};
   if (!STORM_EVENTS.includes(p.event)) return null;
@@ -135,7 +145,7 @@ export function adaptAlert(feature, i, zonePos = null) {
     lng: +pos[1].toFixed(3),
     source: 'NWS',
     // State codes come from the zone/county ids, e.g. "CAZ383" -> CA.
-    states: [...new Set(((p.geocode && p.geocode.UGC) || []).map(u => u.slice(0, 2)))],
+    states: statesOf(p),
     approxPos: !own, // placed at the first affected zone, not a warning polygon
     type: classifyType(p.event),
     event: p.event,
@@ -203,7 +213,9 @@ export async function load({ area, max = 600, timeoutMs = 12000 } = {}) {
   const wanted = features.filter(f => f.properties && f.properties.messageType !== 'Cancel'
     && STORM_EVENTS.includes(f.properties.event));
   const zoneOnly = wanted.filter(f => !centroid(f.geometry));
-  await resolveZones(zoneOnly);
+  // Offshore wind zones go last so they never delay land alerts.
+  const offshore = f => /^(Storm|Gale) Warning$/.test(f.properties.event);
+  await resolveZones([...zoneOnly].sort((a, b) => offshore(a) - offshore(b)));
   const storms = wanted
     .map((f, i) => adaptAlert(f, i, zonePosition(f))).filter(Boolean)
     .sort((a, b) => b.intensity - a.intensity) // cap drops the least severe

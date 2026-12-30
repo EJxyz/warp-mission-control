@@ -42,6 +42,10 @@ https://warp-nhc-proxy.<your-subdomain>.workers.dev
 
 ## Point the app at it
 
+For **every visitor**, paste the Worker URL into `NHC_PROXY_URL` in `js/main.js`.
+
+To try it in one browser only:
+
 The WARP app is already wired to use a proxy. In the app's browser console:
 
 ```js
