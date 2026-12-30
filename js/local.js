@@ -3,6 +3,7 @@
 import { refs, config, sim, appData } from './state.js';
 import { renderStormList } from './panels.js';
 import { showModal } from './modal.js';
+import { STATES } from './states.js';
 
 // NEXRAD base reflectivity mosaic from the Iowa Environmental Mesonet (US only).
 const RADAR_URL = 'https://mesonet.agron.iastate.edu/cache/tile.py/1.0.0/nexrad-n0q-900913/{z}/{x}/{y}.png';
@@ -83,6 +84,45 @@ export function alertsHtml(alerts) {
 }
 
 const KEY = 'warpUseLocation';
+const ZIP_KEY = 'warpZip';
+let zipLabel = ''; // set while the area comes from a typed ZIP instead of GPS
+
+export async function lookupZip(zip, fetchFn = fetch) {
+  if (!/^\d{5}$/.test(zip)) throw new Error('Enter a 5-digit ZIP code.');
+  const res = await fetchFn(`https://api.zippopotam.us/us/${zip}`);
+  if (res.status === 404) throw new Error(`ZIP ${zip} wasn’t found.`);
+  if (!res.ok) throw new Error('ZIP lookup is unavailable. Try again.');
+  const place = ((await res.json()).places || [])[0];
+  const lat = Number(place && place.latitude), lng = Number(place && place.longitude);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) throw new Error(`ZIP ${zip} has no location.`);
+  return { lat, lng, label: `${zip} ${place['place name']}` };
+}
+
+async function useZip(zip) {
+  const msg = document.getElementById('zipMsg');
+  msg.textContent = 'Looking up…';
+  try {
+    const found = await lookupZip(zip);
+    stopLocation();
+    zipLabel = found.label;
+    try { localStorage.setItem(ZIP_KEY, zip); } catch (e) {}
+    document.getElementById('zipInput').value = zip;
+    place({ coords: { latitude: found.lat, longitude: found.lng } });
+    msg.textContent = '';
+  } catch (e) {
+    msg.textContent = e instanceof TypeError ? 'ZIP lookup is unavailable. Try again.' : e.message;
+  }
+}
+
+function viewState(code) {
+  sim.state = code;
+  if (code) {
+    const [, south, west, north, east] = STATES[code];
+    refs.map.fitBounds([[south, west], [north, east]]);
+  } else if (here) refs.map.setView([here.lat, here.lng], 6);
+  else refs.map.fitBounds([[6, -130], [61, -50]]);
+  renderStormList();
+}
 let watch = null, lastCheck = 0, mine = [];
 
 export const myAlerts = () => mine;
@@ -100,15 +140,21 @@ export function markCovering() {
   appData.storms.forEach(s => { s.coversMe = ids.has(s.alertId); });
 }
 
+const areaName = () => (zipLabel ? esc(zipLabel) : 'Your area');
+
 export async function refreshMyAlerts() {
   if (!here) return;
   lastCheck = Date.now();
+  const at = here;
   try {
-    mine = await loadPointAlerts(here.lat, here.lng);
+    const found = await loadPointAlerts(at.lat, at.lng);
+    if (here !== at) return; // the area changed while we were waiting
+    mine = found;
     banner(mine.length
-      ? `<b>⚠ Your area · ${mine.map(p => esc(p.event)).filter((v, i, all) => all.indexOf(v) === i).join(' · ')}</b><br><small>Tap for details and safety steps</small>`
-      : '<b>Your area:</b> no active NWS alerts right now<br><small>Conditions can change. Tap for details.</small>', mine.length ? 'alert' : 'clear');
+      ? `<b>⚠ ${areaName()} · ${mine.map(p => esc(p.event)).filter((v, i, all) => all.indexOf(v) === i).join(' · ')}</b><br><small>Tap for details and safety steps</small>`
+      : `<b>${areaName()}:</b> no active NWS alerts right now<br><small>Conditions can change. Tap for details.</small>`, mine.length ? 'alert' : 'clear');
   } catch {
+    if (here !== at) return;
     banner('<b>Couldn’t check your area.</b><br><small>Check weather.gov directly.</small>', 'alert');
   }
   markCovering();
@@ -120,13 +166,15 @@ function place(position) {
   const moved = here && (Math.abs(here.lat - position.coords.latitude) > .02 || Math.abs(here.lng - position.coords.longitude) > .02);
   here = { lat: position.coords.latitude, lng: position.coords.longitude };
   sim.here = here;
-  if (!marker) marker = L.circleMarker([here.lat, here.lng], { radius: 8, color: '#fff', weight: 3, fillColor: '#1e90ff', fillOpacity: 1 }).bindTooltip('You').addTo(refs.map);
+  if (!marker) marker = L.circleMarker([here.lat, here.lng], { radius: 8, color: '#fff', weight: 3, fillColor: '#1e90ff', fillOpacity: 1 }).bindTooltip(zipLabel ? 'ZIP area' : 'You').addTo(refs.map);
   else marker.setLatLng([here.lat, here.lng]);
   if (first) {
     sim.sort = 'near';
     document.getElementById('sortSelect').value = 'near';
     refs.map.setView([here.lat, here.lng], 6);
-    document.getElementById('myAreaBtn').textContent = '📍 Centre on me';
+    if (!zipLabel) document.getElementById('myAreaBtn').textContent = '📍 Centre on me';
+    sim.state = '';
+    document.getElementById('stateSelect').value = '';
     renderStormList();
   }
   if (first || moved || Date.now() - lastCheck > 60000) refreshMyAlerts();
@@ -140,6 +188,7 @@ function failed() {
 
 export function startLocation() {
   if (!navigator.geolocation) return failed();
+  if (zipLabel) stopLocation(); // switch from the typed ZIP to GPS
   if (watch !== null) { if (here) { refs.map.setView([here.lat, here.lng], 7); } return; }
   try { localStorage.setItem(KEY, '1'); } catch (e) {}
   watch = navigator.geolocation.watchPosition(place, failed, { maximumAge: 60000, timeout: 15000 });
@@ -147,7 +196,8 @@ export function startLocation() {
 
 export function stopLocation() {
   if (watch !== null) navigator.geolocation.clearWatch(watch);
-  watch = null; here = null; sim.here = null; mine = [];
+  watch = null; here = null; sim.here = null; mine = []; zipLabel = '';
+  try { localStorage.removeItem(ZIP_KEY); } catch (e) {}
   if (marker) { marker.remove(); marker = null; }
   if (sim.sort === 'near') { sim.sort = 'latest'; document.getElementById('sortSelect').value = 'latest'; }
   try { localStorage.removeItem(KEY); } catch (e) {}
@@ -168,7 +218,18 @@ export function initLocal() {
     showModal('Alerts for my area', alertsHtml(mine) + '<button class="btn" id="stopLoc">Stop using my location</button>', 320, 120);
     document.getElementById('stopLoc').onclick = () => { document.getElementById('modalClose').click(); stopLocation(); };
   };
-  // Returning visitors who turned location on don't have to tap again.
-  try { if (localStorage.getItem(KEY) === '1') startLocation(); } catch (e) {}
+  document.getElementById('zipForm').onsubmit = e => {
+    e.preventDefault();
+    useZip(document.getElementById('zipInput').value.trim());
+  };
+  const states = document.getElementById('stateSelect');
+  Object.entries(STATES).forEach(([code, [name]]) => states.add(new Option(name, code)));
+  states.onchange = () => viewState(states.value);
+  // Returning visitors get the area they chose last time.
+  try {
+    const zip = localStorage.getItem(ZIP_KEY);
+    if (zip) useZip(zip);
+    else if (localStorage.getItem(KEY) === '1') startLocation();
+  } catch (e) {}
   updateRadar();
 }

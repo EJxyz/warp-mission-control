@@ -24,10 +24,10 @@ export function renderStormList() {
   const storms = appData.storms;
   const box = document.getElementById('stormList');
   box.innerHTML = '';
-  document.getElementById('stormCount').textContent = storms.length;
   const shown = arrange(storms, sim);
+  document.getElementById('stormCount').textContent = shown.length;
   if (!shown.length) {
-    box.innerHTML = `<div class="empty-note">${storms.length ? 'No storms match this filter.' : 'No mapped storms right now. This does not mean every area is safe.'}</div>`;
+    box.innerHTML = `<div class="empty-note">${storms.length ? (sim.state ? 'No listed alerts in this state right now. This does not mean every area is safe.' : 'No storms match this filter.') : 'No mapped storms right now. This does not mean every area is safe.'}</div>`;
     return;
   }
   if (shown.length > 100) box.insertAdjacentHTML('beforeend', `<div class="empty-note">Showing 100 of ${shown.length}. Use the filter or sort to narrow down.</div>`);

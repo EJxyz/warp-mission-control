@@ -20,12 +20,14 @@ export function milesBetween(a, b) {
   return 7917.6 * Math.asin(Math.sqrt(h));
 }
 
-export function arrange(storms, { sort = 'latest', filter = 'all', here = null } = {}) {
+export function arrange(storms, { sort = 'latest', filter = 'all', here = null, state = '' } = {}) {
   const time = s => Date.parse(s.sentAt || s.lastUpdate || '') || 0;
   const by = sort === 'severe' ? (a, b) => (b.intensity || 0) - (a.intensity || 0)
     : sort === 'near' && here ? (a, b) => (b.coversMe ? 1 : 0) - (a.coversMe ? 1 : 0) || milesBetween(here, a) - milesBetween(here, b)
     : (a, b) => time(b) - time(a);
-  return storms.filter(FILTERS[filter] || FILTERS.all).sort(by);
+  return storms.filter(FILTERS[filter] || FILTERS.all)
+    .filter(s => !state || (s.states || []).includes(state))
+    .sort(by);
 }
 
 export function ago(iso, now = Date.now()) {
