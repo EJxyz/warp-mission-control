@@ -48,6 +48,10 @@ the map draws the next hour if that motion holds (an estimate, not a forecast).
 The trail behind a storm covers only the time the page has been open. Sort by
 latest, severity or distance. The layout works on phones.
 
+**Doppler radar** (NEXRAD mosaic, US only) overlays the map in live modes. **My
+area** centers on you and lists every NWS alert for your location, including
+zone-wide watches that have no map shape.
+
 ## Deploy on Netlify
 
 Import this repository in Netlify ("Add new project" → "Import an existing

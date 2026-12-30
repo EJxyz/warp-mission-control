@@ -5,6 +5,7 @@ import { load } from './datasource.js';
 import { initModal } from './modal.js';
 import { initMap, drawObjects, applyToggles, showFacilities } from './map.js';
 import { initCharts, rebuildCharts, recordHistory, clearHistory } from './charts.js';
+import { initLocal, updateRadar } from './local.js';
 import { createPoller, createLabeller, mergeRefresh } from './live.js';
 import { renderStormList, updateSummary, renderPulses, renderThumbs, initListControls } from './panels.js';
 import { initTimeline } from './timeline.js';
@@ -26,6 +27,7 @@ function statusEl() {
           <option value="mock">Concept demo</option>
         </select>
         <button class="btn" id="refreshBtn">↻ Refresh</button>
+        <button class="btn" id="myAreaBtn">📍 My area</button>
       </div>
       <div id="sourceMsg" role="status"></div>
       <div id="sourceAge"></div>`;
@@ -121,6 +123,7 @@ async function boot() {
 
   // 4. Panels (storm list, summary, EMP manager, imagery thumbnails).
   initListControls();
+  initLocal();
   renderStormList();
   updateSummary();
   renderPulses();
@@ -185,6 +188,7 @@ async function reload() {
   if (added) document.getElementById('sourceMsg').textContent += ` · ${added} new alert${added === 1 ? '' : 's'}`;
   drawObjects();
   applyToggles();
+  updateRadar();
   const selected = appData.storms.find(s => s.id === sim.selected);
   if (selected && selected._facilities) showFacilities(selected._facilities.facilities);
   rebuildCharts();
