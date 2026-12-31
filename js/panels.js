@@ -94,7 +94,7 @@ export function updateSummary() {
     `<div class="sum-row"><span>Highest Exposure</span><b>${Math.round(maxExposure)}%</b></div>` +
     `<div class="sum-row"><span>Data Source</span><b>${sourceLabel}${m.degraded ? ' ⚠' : ''}</b></div>`;
   document.getElementById('statusTable').innerHTML =
-    '<tr><th>ID</th><th>Type</th><th>Class</th><th>Wind</th><th>Origin</th><th>Status</th></tr>' +
+    '<tr><th>ID</th><th>Type</th><th>Class</th><th>Gust mph</th><th>Origin</th><th>Status</th></tr>' +
     storms.slice(0, 6).map(s => {
       const meta = PROVENANCE_META[s.provenance] || {};
       return `<tr><td style="color:${s.color || '#20bfff'};font-weight:900">${s.id}</td><td>${(s.type || '?')[0]}</td><td>${fmt(s.cat)}</td><td>${fmt(s.wind)}</td><td style="color:${meta.color || '#a8becb'}">${meta.badge || '?'}</td><td class="active">Active</td></tr>`;

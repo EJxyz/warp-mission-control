@@ -100,7 +100,7 @@ function setSourceNotice(meta) {
 
 // Your deployed Cloudflare Worker (see proxy/README.md). Paste its URL here to
 // turn on hurricane tracks for every visitor.
-const NHC_PROXY_URL = '';
+const NHC_PROXY_URL = 'https://warp-nhc-proxy.sparkling-snow-33f5.workers.dev/';
 
 // Netlify serves NHC through a same-origin rewrite (see _redirects), so no
 // separate proxy is needed there.

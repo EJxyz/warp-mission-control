@@ -39,6 +39,14 @@ export function parseMotion(text) {
   return { at: m[1], headingDeg: (Number(m[2]) + 180) % 360, kt: Number(m[3]), lat: mean(0), lng: mean(1) };
 }
 
+// Watches and most warnings give gust speeds only in their wording, e.g.
+// "gusts up to 65 mph" or "gusts of 40 kt". Returns the highest, in mph.
+export function gustFromText(text = '') {
+  const found = [...String(text).matchAll(/\bgust(?:s|ing)?\b[^.;]*?(\d{2,3})\s*(mph|kt|knots)\b/gi)]
+    .map(m => Math.round(Number(m[1]) * (m[2].toLowerCase() === 'mph' ? 1 : KT_TO_MPH)));
+  return found.length ? Math.max(...found) : undefined;
+}
+
 // Storm movement and hazard details, only where NWS actually reports them.
 function tracking(params = {}) {
   const first = k => Array.isArray(params[k]) ? params[k][0] : undefined;
@@ -167,7 +175,8 @@ export function adaptAlert(feature, i, zonePos = null) {
     intensity: sev.intensity,
     color: sev.color,
     sentAt: p.sent || p.effective,
-    ...tracking(p.parameters),
+    wind: gustFromText(p.description),
+    ...tracking(p.parameters), // a measured max gust replaces the wording's
     // The real warning-area polygon (GeoJSON geometry, [lng,lat] rings). Drawn on
     // the map and used for the population-in-harm's-way estimate. The centroid
     // (lat/lng above) is kept only as a label/marker anchor.
