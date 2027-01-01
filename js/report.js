@@ -87,6 +87,9 @@ export function buildReportHtml(appData = {}, opts = {}) {
   const simRows = simulated.map(e => `<tr><td><b>${dash(e.id)}</b></td><td>${dash(e.type)}</td><td>${dash(e.cat || e.ef)}</td><td class="num">${dash(e.wind)}</td><td>${dash(e.heading)} / ${dash(e.speed)}</td><td class="num">${pct(e.intensity)}</td><td class="num">${impact(e.pulse)}</td></tr>`).join('');
   const empRows = emps.map(e => `<tr><td><b>${dash(e.id)}</b></td><td>${dash(e.power)}</td><td class="num">${impact(e.impact)}</td><td>SIM — hypothetical</td></tr>`).join('');
   const missingExposure = realStorms.filter(e => !e._popEstimate || e._popEstimate.people == null || !e._facilities || !e._facilities.summary).length;
+  const rawTime = meta.lastGoodAt || meta.fetchedAt;
+  const dataTime = rawTime ? new Date(rawTime) : null;
+  const dataTimestamp = dataTime && Number.isFinite(dataTime.getTime()) ? dataTime.toISOString() : rawTime;
   const scenario = opts.scenario || 'Not specified';
   const missionTime = Number.isFinite(opts.missionTime) ? Math.floor(opts.missionTime) + ' simulated seconds' : '—';
   const ranked = rankAlerts(realStorms);
@@ -129,7 +132,7 @@ export function buildReportHtml(appData = {}, opts = {}) {
   <h1>WARP Situation Report</h1>
   <div class="meta muted">Generated ${ts}</div>
   <div class="meta"><b>Data source</b> ${esc(sourceLabel(meta))}</div>
-  <div class="meta"><b>Data timestamp</b> ${dash(meta.lastGoodAt || meta.fetchedAt)}</div>
+  <div class="meta"><b>Data timestamp</b> ${dash(dataTimestamp)}</div>
   ${meta.stale ? '<div class="disclaimer">Live weather data is stale; this report uses the last available data.</div>' : ''}
   ${meta.note ? `<div class="meta muted">${esc(meta.note)}</div>` : ''}
   <div class="meta"><b>Report scope</b> All loaded records (not limited to the dashboard filter)</div>
@@ -146,7 +149,7 @@ export function buildReportHtml(appData = {}, opts = {}) {
   <div class="meta"><b>EMP sources</b> ${emps.length} (all simulated)</div>
 
   ${realStorms.length ? `<h2>Live alerts ranked by exposure</h2>
-  <div class="muted">${missingExposure} of ${realStorms.length} records have incomplete population or facility estimates. Rankings use available cached estimates; missing values are unknown and may lower the score.</div>` : '<h2>Live weather</h2><p class="muted">No observed or forecast alerts are included in this snapshot. This does not establish safe conditions.</p>'}
+  <div class="muted">${missingExposure} of ${realStorms.length} records have incomplete population or facility estimates. Rankings use available cached estimates; missing values are unknown and may lower the score.</div>` : '<h2>Live weather</h2><p class="muted">No live (observed/forecast) alerts are included in this snapshot. This does not establish safe conditions.</p>'}
   ${realStorms.length ? `
   <table>
     <thead><tr><th>#</th><th>Alert</th><th>Severity</th><th>Origin</th><th>People (est.)</th><th>Facilities</th><th>Score</th></tr></thead>
