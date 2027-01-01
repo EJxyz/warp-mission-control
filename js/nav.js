@@ -5,7 +5,6 @@ import { sim, refs, appData } from './state.js';
 import { showModal, closeModal, isModalOpen } from './modal.js';
 import { isReal } from './model.js';
 import { showWorkspace } from './workspaces.js';
-import { computeExposure } from './triage.js';
 import { buildReportHtml } from './report.js';
 
 let navTabs = [];
@@ -62,32 +61,21 @@ function initModeStrip() {
   document.getElementById('exportBtn').onclick = generateReport;
 }
 
-// Generate a printable Situation Report: ensure exposure is computed for all
-// live alerts, then open a self-contained report document in a new window
-// (ready for the browser's Print → Save as PDF).
-async function generateReport() {
-  const realStorms = appData.storms.filter(s => isReal(s.provenance));
-  // Open the window synchronously (inside the click) so popup blockers allow it.
+// Generate immediately from the currently loaded snapshot. Do not block on hundreds
+// of network requests; missing exposure data is explicitly disclosed in the report.
+function generateReport() {
+  const scenario = document.getElementById('scenarioName')?.textContent?.trim();
+  const html = buildReportHtml(appData, { scenario, missionTime: sim.missionTime });
+  const blob = new Blob([html], { type: 'text/html' });
+  const url = URL.createObjectURL(blob);
+  const filename = 'WARP-Situation-Report-' + new Date().toISOString().replace(/[:.]/g, '-') + '.html';
   const win = window.open('', '_blank');
-  const loading = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>WARP Situation Report</title></head><body style="font:14px sans-serif;padding:32px;color:#111">Generating situation report… computing exposure for active alerts.</body></html>';
-  if (win) { win.document.open(); win.document.write(loading); win.document.close(); }
-
-  // Compute people + facilities for any alerts not already cached (throttled).
-  try { await computeExposure(realStorms); } catch (e) { /* degrade: report shows what we have */ }
-
-  const html = buildReportHtml(appData);
   if (win) {
-    win.document.open();
-    win.document.write(html);
-    win.document.close();
-  } else {
-    // Popup blocked — fall back to an in-app modal with a download + print option.
-    const blob = new Blob([html], { type: 'text/html' });
-    const url = URL.createObjectURL(blob);
-    showModal('Situation Report',
-      `<div class="note">Your browser blocked the report window. <a href="${url}" target="_blank" rel="noopener" style="color:var(--gold);font-weight:900">Open the report in a new tab</a>, then use your browser's Print → Save as PDF.</div>`,
-      520, 160);
+    win.document.open(); win.document.write(html); win.document.close();
   }
+  showModal('Situation Report Ready',
+    `<div class="note">Report generated from the current data snapshot. ${win ? 'A printable report opened in a new tab.' : 'Open the report below if your browser blocked the popup.'}</div><div class="detail-row"><a href="${url}" target="_blank" rel="noopener" style="color:var(--gold);font-weight:900">Open printable report</a></div><div class="detail-row"><a href="${url}" download="${filename}" style="color:var(--gold);font-weight:900">Download HTML report</a></div><div class="note">Use Print / Save as PDF in the report. Live alerts and hypothetical simulation outputs are separately labeled.</div>`, 520, 160);
+  setTimeout(() => URL.revokeObjectURL(url), 30 * 60 * 1000);
 }
 
 function initScenarioButtons() {
