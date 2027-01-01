@@ -60,7 +60,10 @@ const REPORT_CSS = `
   .kv{margin:2px 0}.kv b{display:inline-block;min-width:150px;color:#333}
   .est{color:#b26b00;font-weight:700}
   footer{margin-top:28px;padding-top:10px;border-top:1px solid #ccc;color:#666;font-size:11px}
-  @media print{body{padding:0}a{color:#000;text-decoration:none}}
+  .toolbar{display:flex;gap:10px;margin:0 0 20px}.toolbar button{background:#073b53;color:white;border:0;border-radius:5px;padding:9px 14px;font-weight:700;cursor:pointer}
+  .sim-disclaimer{border-left:4px solid #7a4fd0;background:#f6f1ff;padding:9px 12px;margin:12px 0}
+  thead{display:table-header-group}tr{break-inside:avoid}
+  @media print{body{padding:0}a{color:#000;text-decoration:none}.toolbar{display:none}}
 `;
 
 /**
@@ -77,7 +80,15 @@ export function buildReportHtml(appData = {}, opts = {}) {
   const ts = now.toISOString().replace('T', ' ').slice(0, 19) + ' UTC';
 
   const realStorms = storms.filter(s => isReal(s.provenance));
-  const simStorms = storms.length - realStorms.length;
+  const simulated = storms.filter(s => !isReal(s.provenance));
+  const simStorms = simulated.length;
+  const pct = v => Number.isFinite(v) ? Math.round(v * 100) + '%' : '—';
+  const impact = v => Number.isFinite(v) ? Math.round(v) + '%' : '—';
+  const simRows = simulated.map(e => `<tr><td><b>${dash(e.id)}</b></td><td>${dash(e.type)}</td><td>${dash(e.cat || e.ef)}</td><td class="num">${dash(e.wind)}</td><td>${dash(e.heading)} / ${dash(e.speed)}</td><td class="num">${pct(e.intensity)}</td><td class="num">${impact(e.pulse)}</td></tr>`).join('');
+  const empRows = emps.map(e => `<tr><td><b>${dash(e.id)}</b></td><td>${dash(e.power)}</td><td class="num">${impact(e.impact)}</td><td>SIM — hypothetical</td></tr>`).join('');
+  const missingExposure = realStorms.filter(e => !e._popEstimate || e._popEstimate.people == null || !e._facilities || !e._facilities.summary).length;
+  const scenario = opts.scenario || 'Not specified';
+  const missionTime = Number.isFinite(opts.missionTime) ? Math.floor(opts.missionTime) + ' simulated seconds' : '—';
   const ranked = rankAlerts(realStorms);
 
   // Ranked summary table (real alerts).
@@ -114,9 +125,14 @@ export function buildReportHtml(appData = {}, opts = {}) {
   return `<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>WARP Situation Report — ${ts}</title><style>${REPORT_CSS}</style></head>
 <body>
+  <div class="toolbar"><button onclick="window.print()">Print / Save as PDF</button><button id="downloadReport">Download HTML report</button></div>
   <h1>WARP Situation Report</h1>
   <div class="meta muted">Generated ${ts}</div>
   <div class="meta"><b>Data source</b> ${esc(sourceLabel(meta))}</div>
+  <div class="meta"><b>Data timestamp</b> ${dash(meta.lastGoodAt || meta.fetchedAt)}</div>
+  ${meta.stale ? '<div class="disclaimer">Live weather data is stale; this report uses the last available data.</div>' : ''}
+  ${meta.note ? `<div class="meta muted">${esc(meta.note)}</div>` : ''}
+  <div class="meta"><b>Report scope</b> All loaded records (not limited to the dashboard filter)</div>
 
   <div class="disclaimer">
     <b>⚠ Situational-awareness aid — not an official warning system.</b>
@@ -129,15 +145,34 @@ export function buildReportHtml(appData = {}, opts = {}) {
   <div class="meta"><b>Active alerts</b> ${storms.length} (${realStorms.length} real, <span class="sim">${simStorms} simulated</span>)</div>
   <div class="meta"><b>EMP sources</b> ${emps.length} (all simulated)</div>
 
-  <h2>Alerts ranked by exposure</h2>
+  ${realStorms.length ? `<h2>Live alerts ranked by exposure</h2>
+  <div class="muted">${missingExposure} of ${realStorms.length} records have incomplete population or facility estimates. Rankings use available cached estimates; missing values are unknown and may lower the score.</div>` : '<h2>Live weather</h2><p class="muted">No observed or forecast alerts are included in this snapshot. This does not establish safe conditions.</p>'}
+  ${realStorms.length ? `
   <table>
     <thead><tr><th>#</th><th>Alert</th><th>Severity</th><th>Origin</th><th>People (est.)</th><th>Facilities</th><th>Score</th></tr></thead>
     <tbody>${rankRows}</tbody>
   </table>
   <div class="muted" style="font-size:11px">Score is a transparent prioritization aid (max ${MAX_SCORE}), not an official risk index. People figures are estimates.</div>
 
-  ${detailCards ? `<h2>Alert detail</h2>${detailCards}` : ''}
+  ${detailCards ? `<h2>Alert detail</h2>${detailCards}` : ''}` : ''}
+  ${simStorms || emps.length || meta.mode === 'mock' ? `<h2>Hypothetical simulation results</h2>
+  <div class="sim-disclaimer"><b>SIM — research concept only.</b> EMP impact and exposure values are illustrative model outputs, not measured weather effects, probabilities of success, or evidence that EMP can mitigate a storm.</div>
+  <div class="meta"><b>Scenario</b> ${esc(scenario)} (selected scenario label)</div>
+  <div class="meta"><b>Playback time</b> ${esc(missionTime)}</div>
+  <div class="meta"><b>Simulated storms</b> ${simStorms}</div>
+  ${simStorms ? `<table><thead><tr><th>Storm ID</th><th>Type</th><th>Class</th><th>Wind (mph)</th><th>Heading / speed</th><th>Model intensity</th><th>Model exposure</th></tr></thead><tbody>${simRows}</tbody></table>` : '<p class="muted">No synthetic storm records in this mode. Live alerts are never reported as simulated mitigation results.</p>'}
+  <h2>Simulated pulse summary</h2>
+  ${emps.length ? `<table><thead><tr><th>Source ID</th><th>Model power label</th><th>Illustrative impact</th><th>Origin</th></tr></thead><tbody>${empRows}</tbody></table>` : '<p class="muted">No simulated pulse sources in this snapshot.</p>'}
+  ` : ''}
 
   <footer>WARP Mission Control — concept / research build. Real (observed/forecast) and simulated data are kept separate; simulated items are labeled. This report reflects the app state at generation time only.</footer>
+  <script>
+  document.getElementById('downloadReport').addEventListener('click', function () {
+    const blob = new Blob(['<!DOCTYPE html>\\n' + document.documentElement.outerHTML], {type:'text/html'});
+    const url = URL.createObjectURL(blob), a = document.createElement('a');
+    a.href = url; a.download = 'WARP-Situation-Report-' + new Date().toISOString().replace(/[:.]/g,'-') + '.html';
+    a.click(); setTimeout(function(){URL.revokeObjectURL(url)}, 60000);
+  });
+  </script>
 </body></html>`;
 }
