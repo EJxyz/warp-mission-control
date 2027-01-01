@@ -79,3 +79,35 @@ test('degraded data source is surfaced in the report', () => {
   const html = buildReportHtml(d, { now: FIXED });
   assert.match(html, /DEGRADED/);
 });
+
+test('concept report includes storm details, pulse summary and scenario', () => {
+  const d = sampleData();
+  d.storms = [{id:'H1',provenance:'simulated',type:'Hurricane',cat:'CAT 3',wind:125,intensity:0.75,pulse:10}];
+  d.emps = [{id:'P1',provenance:'simulated',power:'Medium',impact:63}];
+  d.meta = {mode:'mock'};
+  const html = buildReportHtml(d, {now:FIXED, scenario:'Gulf Track', missionTime:17});
+  for (const expected of ['H1','CAT 3','75%','P1','63%','Gulf Track','17 simulated seconds','research concept only','Print / Save as PDF','Download HTML report']) assert.ok(html.includes(expected), expected);
+  assert.ok(!html.includes('Live alerts ranked by exposure'));
+});
+test('hybrid report separates live alerts and hypothetical sources', () => {
+  const d = sampleData();
+  d.meta = {mode:'both'};
+  const html = buildReportHtml(d, {now:FIXED});
+  assert.match(html,/Live alerts ranked by exposure/);
+  assert.match(html,/Hypothetical simulation results/);
+  assert.match(html,/SIM-1/);
+  assert.match(html,/Simulated pulse summary/);
+  assert.match(html,/P1/);
+});
+test('live-only report omits simulated results and discloses incomplete exposure', () => {
+  const d = sampleData();
+  d.storms = [d.storms[0]];
+  delete d.storms[0]._facilities;
+  d.emps = [];
+  d.meta = {mode:'nws',stale:true,lastGoodAt:Date.parse(FIXED)};
+  const html = buildReportHtml(d, {now:FIXED});
+  assert.match(html,/1 of 1 records have incomplete/);
+  assert.match(html,/Live weather data is stale/);
+  assert.match(html,/2026-09-14T12:00:00.000Z/);
+  assert.ok(!html.includes('Hypothetical simulation results'));
+});
