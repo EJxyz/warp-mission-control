@@ -23,6 +23,36 @@ header{background:#fff;border-bottom:1px solid var(--line);position:sticky;top:0
 @media (max-width:1100px){.shell{grid-template-columns:1fr}.rightside{grid-template-columns:repeat(2,1fr)}.heroinside{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,1fr)}}
 @media (max-width:700px){.wrap{padding:0 13px}.headerin{min-height:64px}.brand{font-size:14px}.labeltag{display:none}.hero{padding:27px 23px}.hero h1{letter-spacing:-1px}.stats{gap:9px}.stat{min-height:102px;padding:15px}.stat .val{font-size:25px}.agents,.rightside,.split{grid-template-columns:1fr}.agent{min-height:0}.panelpad{padding:15px}.header-right .topbtn{padding:8px 10px}.btn{padding:10px 12px}.meeting{padding:15px}}
 @media print{header,.control,.tabs,.rightside,.footer,.no-print{display:none!important}.shell,.agents{display:block}.panel{box-shadow:none;border:0}.hero{color:#28324e;background:#f3f3f3}.hero p{color:#28324e}.view{display:block!important}.agent{break-inside:avoid}.meeting{background:#fff;color:#000}.bubble{color:#000;background:white}.verdict{background:#eee}}
+/* Balanced-vibrant edition: expressive color, calm data surfaces, accessible contrast. */
+:root{--ink:#263156;--muted:#62708d;--line:#dce4f4;--paper:#fff;--purple:#6546d9;--pink:#ed688a;--cyan:#0b9ba8;--lime:#dbf4ce;--yellow:#ffe4ab;--navy:#272e5b}
+body{background:#f5f7ff}
+a{color:#5840c6}
+header{box-shadow:0 4px 24px #473aa313;border-bottom-color:#dddaf6}
+.logo{background:linear-gradient(140deg,#7351f0,#4f45b9);box-shadow:4px 4px 0 #aeece8}
+.labeltag{background:#eee9ff;color:#5135b8;border-color:#d7caff}
+.topbtn:hover{background:#eeeaff;border-color:#ad9ef1}
+.hero{background:radial-gradient(circle at 83% 14%,#2ac1c580 0,transparent 36%),linear-gradient(115deg,#322b79 0%,#5343bb 52%,#168b9b 100%);box-shadow:0 14px 36px #4838a52a}
+.hero:after{background:#ffbe76;opacity:.88}
+.hero .datepill{color:#4935a7;box-shadow:5px 5px 0 #96e3df}
+.stat{border-color:#dfe4f7;border-top:3px solid #7457ed;box-shadow:0 5px 18px #4235970d}
+.stat:nth-child(2){border-top-color:#08a9b9}.stat:nth-child(3){border-top-color:#ec6888}.stat:nth-child(4){border-top-color:#e9ad49}
+.tabs{background:#e9ecfc}.tab{color:#575f87}.tab.active{color:#5638c3;box-shadow:0 3px 12px #6144ca1a}
+.control{border-color:#d6dcf8;background:linear-gradient(180deg,#fff,#fbfbff)}
+.btn{background:#edf0fb;color:#394675}.btn.primary{background:linear-gradient(135deg,#6546df,#4b3db4);box-shadow:0 6px 15px #6451cf35}
+.btn.coral{background:#ffe8ee;color:#ae345a}.btn.soft{background:#dbf7f7;color:#176e78}
+.progress{background:#e7eafa}.bar{background:linear-gradient(90deg,#09a7b8,#6853e9 58%,#ee7293)}.scrub{accent-color:#6546d9}
+.dot.done{background:#d9f7f4;color:#176f79;border-color:#a3e5e0}.dot.current{box-shadow:0 3px 13px #6347dd5c}
+.phase{background:#dff6f6;color:#117680}.date{color:#5e64a1}
+.agent{border-color:#e0e2fa}.agent:nth-child(1){border-top:3px solid #0ba4b1}.agent:nth-child(2){border-top:3px solid #ed6c92}.agent:nth-child(3){border-top:3px solid #7259ea}
+.agent:nth-child(1) .avatar{background:#def8f7}.agent:nth-child(2) .avatar{background:#ffe9ef}.agent:nth-child(3) .avatar{background:#ece8ff}.agentfooter{color:#5943c2}
+.meeting{background:linear-gradient(125deg,#262b61,#34357b 65%,#205a7a);box-shadow:0 12px 28px #29266731}
+.livechip{background:#224f67;border-color:#2e8892;color:#b7fff3}.msg .speaker{background:#4a428e}.bubble{background:#3d3c80;border-color:#6860b2}.bubble strong{color:#9df3e5}
+.risk-circle{background:conic-gradient(#ed688a 0deg,#eef1f7 0)}.flagicon{background:#ffe4ed;color:#bb315d}
+.notification{background:#fff0f5;border-color:#f3bdd1;color:#9b365f}
+.tbl th{background:#ecebff;color:#4e4a99}.tbl tr:hover td{background:#f6f5ff}
+.statuspill.fact{background:#dff8ed;color:#126d58}.statuspill.sim{background:#dff2ff;color:#146b98}
+.source{background:#fcfbff;border-color:#e8e5ff}.meetrow.sel{background:#efecff;border-color:#a594ee}
+.verdict{background:linear-gradient(115deg,#fff0c9,#d9f7e5)}
 </style>
 </head>
 <body>
@@ -104,10 +134,10 @@ function render(){const d=currentDay?DAYS[currentDay-1]:null;const f=flags();con
 $('agents').innerHTML=AGENTS.map((a,i)=>`<article class="agent"><div class="agenthead"><div class="avatar">${a.emoji}</div><div><div class="agentname">${a.name}</div><div class="agentrole">${a.role}</div></div></div><p class="agenttask">${safe(d?d.actions[i]:a.job+' — awaiting first day.')}</p><div class="agentfooter"><span>●</span>${d?'SIMULATED TASK DOCUMENTED':'AWAITING PLAYBACK'}</div></article>`).join('');
 $('meetSubtitle').textContent=d?`Meeting ${currentDay} / 30 · ${fmtDate(d.date)} · ${d.title}`:'Three agents. One simulated conference daily.';$('meetChip').textContent=d?'● SCRIPTED SESSION COMPLETE':'● IDLE';$('transcript').innerHTML=d?d.dialogue.map((msg,i)=>`<div class="msg"><div class="speaker">${AGENTS[i].emoji}</div><div class="bubble"><strong>${AGENTS[i].name}</strong>${safe(msg)}</div></div>`).join(''):'<div class="empty">Press <strong>▶ Play</strong> or <strong>Next day →</strong> to start the 30-day investigation.</div>';
 $('timeline').innerHTML=DAYS.map(x=>`<button class="dot ${x.day===currentDay?'current':x.day<currentDay?'done':''}" data-day="${x.day}" aria-label="Jump to simulated day ${x.day}" title="Day ${x.day}: ${safe(x.title)}">${x.day}</button>`).join('');document.querySelectorAll('[data-day]').forEach(b=>b.onclick=()=>{pause();setDay(+b.dataset.day)});
-$('riskScore').textContent=n;$('riskLevel').textContent=level();$('riskMeta').textContent=f.length+' indicators';$('riskCircle').style.background=`conic-gradient(#ae7e94 ${n*3.6}deg, #edf0f6 ${n*3.6}deg)`;
+$('riskScore').textContent=n;$('riskLevel').textContent=level();$('riskMeta').textContent=f.length+' indicators';$('riskCircle').style.background=`conic-gradient(#ed688a ${n*3.6}deg, #edf0f6 ${n*3.6}deg)`;
 $('flagList').innerHTML=f.length?f.map(x=>`<div class="flagitem"><div class="flagicon">!</div><div><b>${x.title}</b><small>${x.desc}</small></div></div>`).join(''):'<div class="sub">Risk indicators appear when the relevant tests run.</div>';
 const t=CASES[sensitivity];$('ruleDisplay').innerHTML=`Assets &gt; ${t.asset}% · Deposits &gt; ${t.deposit}%<br>Asset–loan growth gap &gt; ${t.gap} pp<br>Nine-month earnings multiple &gt; ${t.profit}×<br><strong>Results recalculate with this setting.</strong>`;
-$('alertPane').innerHTML=currentDay>=26?`<span class="big">⚑ DRAFTED · NOT SENT</span><b>${safe(level())}</b><br>Request independent review of asset mix, earnings quality, capital calculations, and related-party controls. ${currentDay===30?'Final review determination recorded.':'Awaiting challenge and sign-off.'}`:'<span class="big">○ NOT GENERATED</span>Notification draft appears on simulation day 26.';$('alertPane').style.background=currentDay>=26?'#f8f2f5':'#f6f8fb';$('alertPane').style.borderColor=currentDay>=26?'#dec3cc':'#dfe4ed';$('alertPane').style.color=currentDay>=26?'#93687d':'#6a7197';
+$('alertPane').innerHTML=currentDay>=26?`<span class="big">⚑ DRAFTED · NOT SENT</span><b>${safe(level())}</b><br>Request independent review of asset mix, earnings quality, capital calculations, and related-party controls. ${currentDay===30?'Final review determination recorded.':'Awaiting challenge and sign-off.'}`:'<span class="big">○ NOT GENERATED</span>Notification draft appears on simulation day 26.';$('alertPane').style.background=currentDay>=26?'#fff0f5':'#f6f8fb';$('alertPane').style.borderColor=currentDay>=26?'#f3bdd1':'#dfe4ed';$('alertPane').style.color=currentDay>=26?'#9b365f':'#6a7197';
 renderMeetings();renderFindings();}
 function renderMeetings(){if(currentTab!=='meetings')return;selectedMeeting=Math.min(selectedMeeting,Math.max(1,currentDay));$('meetingList').innerHTML=DAYS.map(d=>`<button class="meetrow ${selectedMeeting===d.day?'sel':''}" data-meet="${d.day}" ${d.day>currentDay?'disabled':''}><div><div class="meetingmeta">DAY ${String(d.day).padStart(2,'0')} · ${fmtDate(d.date)} · ${d.phase}</div><b>${safe(d.title)}</b></div><span class="statuspill ${d.day<=currentDay?'fact':'sim'}">${d.day<=currentDay?'SIMULATED':'PLANNED'}</span></button>`).join('');document.querySelectorAll('[data-meet]').forEach(x=>x.onclick=()=>{selectedMeeting=+x.dataset.meet;renderMeetings()});const d=DAYS[selectedMeeting-1];$('meetingDetail').innerHTML=currentDay===0?'<div class="empty">Start the simulator to unlock meeting logs.</div>':`<div class="findcard" style="margin-top:0"><div class="findnum">DAY ${d.day} · SCRIPTED VIRTUAL MEETING</div><h4>${safe(d.title)}</h4><p>${fmtDate(d.date)}</p></div>${AGENTS.map((a,i)=>`<div class="findcard"><div style="font-size:12px;font-weight:900;margin-bottom:5px">${a.emoji} ${a.name}</div><p><strong>Workstream:</strong> ${safe(d.actions[i])}</p><p style="margin-top:8px"><strong>Statement:</strong> ${safe(d.dialogue[i])}</p></div>`).join('')}`}
 function renderFindings(){if(currentTab!=='findings')return;const n=score();const f=flags();let html=`<div class="verdict"><div class="eyebrow" style="color:#45533c">PROVISIONAL POSITION · AS-OF ${currentDay?fmtDate(DAYS[currentDay-1].date).toUpperCase():'NOT STARTED'}</div><h2>${currentDay<26?'Evidence review in progress': (n>=65?'High-priority independent review recommended':'Enhanced independent review recommended')}</h2><p>${currentDay<26?'No management determination is issued yet. Proceed to day 26 for a draft alert and day 30 for sign-off.':'The simulated agents recommend preserving records, independently validating the books, and escalating to audit and risk oversight. Priority reflects the selected rule sensitivity. They do not conclude fraud, insolvency, or a regulatory violation.'}</p></div>`;
