@@ -196,3 +196,5 @@ body[data-mode=nws] #empBtn{display:none}
   body:not(.calm) .left{order:3}
   body:not(.calm) .right{order:4}
 }
+/* The More menu is a Calm-only control, including in the mobile nav flex row. */
+body:not(.calm) .nav #moreBtn{display:none}

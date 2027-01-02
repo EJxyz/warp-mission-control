@@ -28,6 +28,7 @@ export function setLayout(calm) {
   body().classList.remove('show-stats', 'show-layers', 'show-more', 'hide-list');
   try { localStorage.setItem(KEY, calm ? 'calm' : 'classic'); } catch (e) {}
   document.getElementById('layoutBtn').textContent = calm ? 'Classic view' : 'Calm view';
+  document.querySelector('.nav').scrollLeft = 0;
   document.getElementById('listBtn').textContent = 'Hide storm list';
   document.getElementById('layersBtn').setAttribute('aria-expanded', 'false');
   calmLayers(calm);
