@@ -2,7 +2,7 @@
 // and transport / simulation-control button handlers.
 
 import { sim, refs, appData } from './state.js';
-import { renderStormList, updateSummary } from './panels.js';
+import { renderStormList, updateSummary, renderPulses } from './panels.js';
 import { isReal } from './model.js';
 import { stepStorm, stepEmp } from './fluctuate.js';
 
@@ -59,16 +59,43 @@ function animate() {
 export function initTimeline() {
   const $ = id => document.getElementById(id);
   $('timeSlider').oninput = e => { sim.missionTime = +e.target.value; updateTimeline(); };
-  $('playBtn').onclick = () => { sim.playing = !sim.playing; $('playBtn').textContent = sim.playing ? 'Ⅱ' : '▶'; };
+  const syncPlay = () => {
+    const running = sim.playing && !sim.paused;
+    $('playBtn').textContent = running ? 'Ⅱ' : '▶';
+    $('playBtn').setAttribute('aria-label', running ? 'Pause playback' : 'Play playback');
+    $('pauseBtn').textContent = running ? 'Ⅱ Pause' : '▶ Play';
+    $('pauseBtn').setAttribute('aria-pressed', String(running));
+  };
+  const togglePlay = () => {
+    if (sim.playing && !sim.paused) sim.paused = true;
+    else { sim.playing = true; sim.paused = false; }
+    syncPlay();
+  };
+  $('playBtn').onclick = togglePlay;
   $('backBtn').onclick = () => { sim.missionTime = Math.max(0, sim.missionTime - 20); updateTimeline(); };
   $('fwdBtn').onclick = () => { sim.missionTime = Math.min(360, sim.missionTime + 20); updateTimeline(); };
-  $('pauseBtn').onclick = () => { sim.paused = !sim.paused; $('pauseBtn').textContent = sim.paused ? '▶ Play' : 'Ⅱ Pause'; };
+  $('pauseBtn').onclick = togglePlay;
   $('stepBtn').onclick = () => {
     sim.missionTime = Math.min(360, sim.missionTime + 10);
     appData.storms.forEach(s => { if (!isReal(s.provenance) && s.intensity !== undefined) s.intensity = Math.max(.08, s.intensity - .01); });
-    updateTimeline(); renderStormList(); updateSummary(); if (refs.intensityChart) refs.intensityChart.update();
+    appData.emps.forEach(p => stepEmp(p, sim.speed));
+    const chart = refs.intensityChart;
+    if (chart && !appData.meta.lastGoodAt) {
+      chart.data.datasets.forEach(d => {
+        const storm = appData.storms.find(s => s.id === d.label);
+        if (storm && Number.isFinite(storm.intensity)) { d.data.shift(); d.data.push(storm.intensity); }
+      });
+      chart.update('none');
+    }
+    if (refs.pulseChart) {
+      refs.pulseChart.data.datasets[0].data = appData.emps.map(p => p.impact);
+      refs.pulseChart.update('none');
+    }
+    updateTimeline(); renderStormList(); updateSummary(); renderPulses();
   };
   $('resetBtn').onclick = () => location.reload();
   $('speed').oninput = e => { sim.speed = +e.target.value; $('speedLabel').textContent = sim.speed.toFixed(1) + 'x'; };
+  syncPlay();
   animate();
 }
+

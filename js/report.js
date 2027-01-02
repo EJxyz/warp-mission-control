@@ -63,6 +63,7 @@ const REPORT_CSS = `
   .toolbar{display:flex;gap:10px;margin:0 0 20px}.toolbar button{background:#073b53;color:white;border:0;border-radius:5px;padding:9px 14px;font-weight:700;cursor:pointer}
   .sim-disclaimer{border-left:4px solid #7a4fd0;background:#f6f1ff;padding:9px 12px;margin:12px 0}
   thead{display:table-header-group}tr{break-inside:avoid}
+  @media screen and (max-width:640px){body{padding:16px;font-size:13px}.toolbar{flex-wrap:wrap}.toolbar button{min-height:44px;flex:1 1 140px}.meta b,.kv b{min-width:0;display:block}table{display:block;max-width:100%;overflow-x:auto}.alert-card{overflow-wrap:anywhere}}
   @media print{body{padding:0}a{color:#000;text-decoration:none}.toolbar{display:none}}
 `;
 
@@ -126,7 +127,7 @@ export function buildReportHtml(appData = {}, opts = {}) {
   }).join('');
 
   return `<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><title>WARP Situation Report — ${ts}</title><style>${REPORT_CSS}</style></head>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>WARP Situation Report — ${ts}</title><style>${REPORT_CSS}</style></head>
 <body>
   <div class="toolbar"><button onclick="window.print()">Print / Save as PDF</button><button id="downloadReport">Download HTML report</button></div>
   <h1>WARP Situation Report</h1>
@@ -179,3 +180,4 @@ export function buildReportHtml(appData = {}, opts = {}) {
   </script>
 </body></html>`;
 }
+

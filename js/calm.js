@@ -8,6 +8,7 @@ import { toggleReplay, stopReplay, updateRadar } from './local.js';
 import { updateLive } from './layers.js';
 
 const KEY = 'warpLayout';
+let previousMode;
 const body = () => document.body;
 
 function setBox(id, on) { document.getElementById(id).checked = on; }
@@ -27,6 +28,8 @@ export function setLayout(calm) {
   body().classList.remove('show-stats', 'show-layers', 'show-more', 'hide-list');
   try { localStorage.setItem(KEY, calm ? 'calm' : 'classic'); } catch (e) {}
   document.getElementById('layoutBtn').textContent = calm ? 'Classic view' : 'Calm view';
+  document.getElementById('listBtn').textContent = 'Hide storm list';
+  document.getElementById('layersBtn').setAttribute('aria-expanded', 'false');
   calmLayers(calm);
   // Thumbnails can't paint while hidden, so draw them when Classic shows them.
   if (!calm) { document.getElementById('thumbs').innerHTML = ''; renderThumbs(); }
@@ -34,9 +37,11 @@ export function setLayout(calm) {
 }
 
 export function syncMode() {
+  const changed = previousMode !== config.mode;
   body().dataset.mode = config.mode;
-  if (config.mode !== 'mock') { setBox('cloudToggle', false); setBox('lightningToggle', false); applyToggles(); }
-  if (body().classList.contains('calm')) calmLayers(true);
+  if (changed && config.mode !== 'mock') { setBox('cloudToggle', false); setBox('lightningToggle', false); applyToggles(); }
+  if (changed && body().classList.contains('calm')) calmLayers(true);
+  previousMode = config.mode;
   updateLive();
 }
 
@@ -57,17 +62,25 @@ export function initCalm() {
   const tools = document.createElement('div');
   tools.className = 'calm-tools calm-only';
   wrap.appendChild(tools);
-  button('layersBtn', '☰ Layers', tools, () => body().classList.toggle('show-layers'));
+  button('layersBtn', '☰ Layers', tools, () => { const open = body().classList.toggle('show-layers'); document.getElementById('layersBtn').setAttribute('aria-expanded', String(open)); });
   button('empBtn', '⚙ EMP sim: off', tools, () => {
     const box = document.getElementById('pulseToggle');
     box.checked = !box.checked;
     applyToggles();
     document.getElementById('empBtn').textContent = `⚙ EMP sim: ${box.checked ? 'on' : 'off'}`;
   });
-  button('listBtn', '‹ Storm list', tools, () => { body().classList.toggle('hide-list'); setTimeout(() => refs.map.invalidateSize(), 50); });
+  document.getElementById('pulseToggle').addEventListener('change', () => {
+    const on = document.getElementById('pulseToggle').checked;
+    document.getElementById('empBtn').textContent = `⚙ EMP sim: ${on ? 'on' : 'off'}`;
+  });
+  button('listBtn', '‹ Storm list', tools, () => { const hidden = body().classList.toggle('hide-list'); document.getElementById('listBtn').textContent = hidden ? 'Show storm list' : 'Hide storm list'; setTimeout(() => refs.map.invalidateSize(), 50); });
   button('statsBtn', '📊 Stats', tools, () => {
     body().classList.toggle('show-stats');
-    window.dispatchEvent(new Event('resize')); // let the charts size themselves
+    requestAnimationFrame(() => {
+      refs.intensityChart?.resize();
+      refs.pulseChart?.resize();
+      window.dispatchEvent(new Event('resize'));
+    });
   });
 
   const legend = document.createElement('div');
@@ -81,6 +94,8 @@ export function initCalm() {
   let saved = null;
   try { saved = localStorage.getItem(KEY); } catch (e) {}
   body().dataset.mode = config.mode;
+  previousMode = config.mode;
   setLayout(saved !== 'classic');
   updateRadar();
 }
+

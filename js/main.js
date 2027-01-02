@@ -109,6 +109,7 @@ function defaultNhcUrl() {
 }
 
 async function boot() {
+  try { const mode = sessionStorage.getItem('warpDataMode'); if (['mock','nws','both'].includes(mode)) config.mode = mode; } catch (e) {}
   config.nhcProxyUrl = defaultNhcUrl();
   // 0. Restore a previously-set NHC proxy URL so live cyclones persist across reloads.
   try {
@@ -227,7 +228,9 @@ function clearExposureCache() {
 
 window.WARP = {
   async setMode(mode) {
+    if (!['mock','nws','both'].includes(mode)) return appData.meta;
     config.mode = mode;
+    try { sessionStorage.setItem('warpDataMode', mode); } catch (e) {}
     const select = document.getElementById('modeSelect');
     if (select) select.value = mode;
     await poller.run();
@@ -257,3 +260,4 @@ window.WARP = {
   get data() { return appData; },
   get config() { return config; }
 };
+

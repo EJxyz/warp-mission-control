@@ -161,7 +161,7 @@ export function applyToggles() {
 }
 
 export function initMap() {
-  const map = L.map('map', { zoomControl: false, minZoom: 3, maxZoom: 8, preferCanvas: true }).fitBounds([[6, -130], [61, -50]]);
+  const map = L.map('map', { zoomControl: false, minZoom: 2, maxZoom: 8, preferCanvas: true }).fitBounds([[6, -130], [61, -50]]);
   refs.map = map;
   L.control.zoom({ position: 'bottomright' }).addTo(map);
   L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 8 }).addTo(map);
@@ -205,3 +205,4 @@ export function initMap() {
     applyToggles();
   }
 }
+
